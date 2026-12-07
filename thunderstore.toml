@@ -1,14 +1,16 @@
 [package]
 name = "Gildebloon" # The Thunderstore package name. This should usually match your mod name (no spaces).
-namespace = "GitHubUsername" # The Thunderstore team that owns the package. Create this team on Thunderstore first.
-description = "" # Short description shown on Thunderstore package listings. Max 256 characters
-websiteUrl = "" # Optional project URL shown on Thunderstore. Your GitHub repository is a good default.
+namespace = "pedersebastian" # The Thunderstore team that owns the package. Create this team on Thunderstore first.
+description = "Gildebloon, a golden vault boss for Custom Boss Challenge" # Short description shown on Thunderstore package listings. Max 256 characters
+websiteUrl = "https://github.com/pedersebastian/Gildebloon" # Optional project URL shown on Thunderstore. Your GitHub repository is a good default.
 
 # Thunderstore package dependencies use the format Namespace-PackageName = "version".
 # Versions listed are minimums, not exact requirements, so it's ok if you don't change these frequenty
 [package.dependencies]
 LavaGang-MelonLoader = "0.7.3"
 doombubbles-Btd6ModHelper = "3.6.5"
+# TODO set to the first Custom Boss Challenge release that has the boss API
+pedersebastian-CustomBossChallenge = "2.17.0"
 
 [build]
 icon = "./Icon.png"
@@ -22,10 +24,6 @@ target = "Gildebloon.dll"
 [[build.copy]]
 source = "./CHANGELOG.md"
 target = "./CHANGELOG.md"
-
-[[build.copy]]
-source = "./LICENSE"
-target = "./LICENSE"
 
 [publish]
 repository = "https://thunderstore.io"

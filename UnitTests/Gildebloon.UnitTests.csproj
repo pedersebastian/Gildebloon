@@ -1,0 +1,21 @@
+<!-- The parts that need no game. Run them with dotnet test on this folder.
+     CBC's repository is expected next to this one (CbcRepo): its game-free project (Shared/) is what these tests use. -->
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <LangVersion>preview</LangVersion>
+        <IsPackable>false</IsPackable>
+        <OutputType>Exe</OutputType>
+        <CbcRepo Condition="'$(CbcRepo)' == ''">$(MSBuildProjectDirectory)\..\..\CustomBossChallenge</CbcRepo>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="..\Visuals\GildebloonBodyData.cs" Link="Mod\GildebloonBodyData.cs" />
+    </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="xunit.v3" Version="4.0.3" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(CbcRepo)\Shared\CustomBossChallenge.Shared.csproj" />
+    </ItemGroup>
+</Project>

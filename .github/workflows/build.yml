@@ -3,12 +3,9 @@
 # If you don't want Mod Helper to overwrite any manual changes to this file, set <GenerateActionsWorkflow>false</GenerateActionsWorkflow>
 name: Build
 
+# By hand only until a Custom Boss Challenge release has the boss API: the build needs its DLL, which this
+# workflow does not download yet
 on:
-  push:
-    branches:
-      - '*'
-    tags:
-      - '*'
   workflow_dispatch:
     inputs:
       tag:

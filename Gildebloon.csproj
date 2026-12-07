@@ -1,17 +1,40 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net6.0</TargetFramework>
-        <RootNamespace>Gildebloon</RootNamespace>
+        <RootNamespace>GildebloonMod</RootNamespace>
         <Configurations>Debug;Release</Configurations>
         <Nullable>enable</Nullable>
         <AssemblyName>Gildebloon</AssemblyName>
         <LangVersion>preview</LangVersion>
         <Optimize>False</Optimize>
         <DebugType>embedded</DebugType>
+        <GenerateActionsWorkflow>false</GenerateActionsWorkflow>
+        <!-- Built against the CBC in the game's Mods folder; -p:CbcDll=<path> picks another build of it -->
+        <Dependencies Condition="'$(CbcDll)' == ''">CustomBossChallenge</Dependencies>
+        <CbcRepo Condition="'$(CbcRepo)' == ''">$(MSBuildProjectDirectory)\..\CustomBossChallenge</CbcRepo>
     </PropertyGroup>
-    <ItemGroup>
-        <Content Include=".github\workflows\build.yml" />
-    </ItemGroup>
 
     <Import Project="..\btd6.targets" />
+
+    <ItemGroup Condition="'$(CbcDll)' != ''">
+        <Reference Include="CustomBossChallenge" HintPath="$(CbcDll)" Private="false" />
+    </ItemGroup>
+
+    <!-- The receipt of the in-game tests (CBC's docs/boss-api.md), when CBC's repository is next to this one -->
+    <Import Project="$(CbcRepo)\tools\BossModTests.targets" Condition="Exists('$(CbcRepo)\tools\BossModTests.targets')" />
+
+    <ItemGroup>
+        <Compile Remove="UnitTests\**;UnityProject\**" />
+        <EmbeddedResource Remove="UnitTests\**;UnityProject\**" />
+        <None Remove="UnitTests\**;UnityProject\**" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="RoundSets\gildebloon.json" LogicalName="Gildebloon.gildebloon.json" />
+        <EmbeddedResource Include="Bundles\gildebloon.layout.json" LogicalName="Gildebloon.gildebloon.layout.json" />
+        <EmbeddedResource Include="Bundles\gildebloon-pile.mesh.gz" LogicalName="Gildebloon.gildebloon-pile.mesh.gz" />
+        <EmbeddedResource Include="Bundles\gildebloon-body.gba.gz" LogicalName="Gildebloon.gildebloon-body.gba.gz" />
+        <EmbeddedResource Include="Bundles\gildebloon-map.gba.gz" LogicalName="Gildebloon.gildebloon-map.gba.gz" />
+        <EmbeddedResource Include="Bundles\gildebloon-padlock.gba.gz" LogicalName="Gildebloon.gildebloon-padlock.gba.gz" />
+    </ItemGroup>
 </Project>
