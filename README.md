@@ -42,8 +42,8 @@ takes it past a skull. At each one:
 
 ### Beating it
 
-Beat it and it pays back what is in its Vault and a fifth more (in CHIMPS: no extra fifth). If it leaks, you lose as
-with any boss.
+Beat it and it pays back what is in its Vault and a fifth more (in CHIMPS: no extra fifth). If it leaks, it keeps what it
+took.
 
 ### Tier by tier
 
