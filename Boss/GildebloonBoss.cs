@@ -19,6 +19,8 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override int ApiVersion => CbcApi.Version;
 
+    // TODO set MinCbcVersion to the first CBC release with the boss API, as in thunderstore.toml
+
     public override IReadOnlyList<int> TierHealth => Gildebloon.Health;
 
     public override IReadOnlyList<int> EliteTierHealth => Gildebloon.EliteHealth;

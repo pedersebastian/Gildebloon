@@ -15,7 +15,7 @@ namespace GildebloonMod;
 /// writes defaultroundset.json (in the game's round set format, times in seconds) and bloonrbe.json; without it the
 /// test only checks that the game has what the tool needs.
 /// </summary>
-public class RoundDataTest : BossModTest
+public class GildebloonRoundDataTest : BossModTest
 {
     public const string EnvironmentVariable = "CBC_ROUND_DATA";
 

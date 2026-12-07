@@ -25,4 +25,9 @@ tests run with CBC's script, from CBC's folder:
 pwsh -File .github/scripts/Run-InGameTests.ps1 -Language English -Suite full -Mod Gildebloon
 ```
 
+`UnityProject/Assets/Editor/BuildGildebloon.cs` (the layout, textures and portraits) needs CBC's Unity project: copy it
+to `UnityProject/Assets/Editor` there, run it as CBC's CONTRIBUTING.md runs `BuildTierLook`, but with
+`-executeMethod BuildGildebloon.Build` and without `-nographics`, and move the new files from CBC's `Bundles/` and
+`Images/` here.
+
 How the boss works is in [docs/gildebloon.md](docs/gildebloon.md), and the boss API in CBC's `docs/boss-api.md`.
