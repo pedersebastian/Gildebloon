@@ -295,8 +295,8 @@ public class GildebloonBrainTest : GildebloonTest
         var banner = AssertNotNull(GildebloonHud.Banner, "The Repossession banner shows")!;
         Log($"banner: {banner.Shown().Replace('\n', '/')}; frozen {GildebloonBrain.FrozenCount}, padlocks {GildebloonSeizeLook.PadlockCount}");
         // In the player's language, which need not be English, as the game shows it (#291)
-        var repossessionTitle = GildebloonTexts.GildebloonRepossessionTitle.T();
-        var oneFarm = GildebloonTexts.GildebloonFarmLocked.T(GildebloonBrain.SeizeSeconds);
+        var repossessionTitle = GildebloonTexts.GildebloonRepossessionTitle.Shown();
+        var oneFarm = GildebloonTexts.GildebloonFarmLocked.Shown(GildebloonBrain.SeizeSeconds);
         Assert(banner.Shown().StartsWith(ScreenText.Plain(repossessionTitle), StringComparison.Ordinal) && banner.Shows(oneFarm),
             $"Banner: {banner.Shown()}");
         Assert(GildebloonHud.CashShown > 0, "What it took showed at the cash");
@@ -307,9 +307,9 @@ public class GildebloonBrainTest : GildebloonTest
         // The banner says what it took, a line each, in the right form
         string Lines(double cash, int frozen, int farms) =>
             string.Join(" / ", GildebloonHud.BannerLines(new GildebloonBrain.Repossession(cash, frozen, farms, 50, boss)));
-        AssertEquals(Lines(2400, 1, 0), $"-$2,400 / {GildebloonTexts.GildebloonTowerFrozen.T(GildebloonBrain.FreezeSeconds)}", "One tower");
-        AssertEquals(Lines(2400, 30, 2), $"-$2,400 / {GildebloonTexts.GildebloonTowersFrozen.T(30, GildebloonBrain.FreezeSeconds)} / " +
-            GildebloonTexts.GildebloonFarmsLocked.T(2, GildebloonBrain.SeizeSeconds), "Many towers and farms");
+        AssertEquals(Lines(2400, 1, 0), $"-$2,400 / {GildebloonTexts.GildebloonTowerFrozen.Shown(GildebloonBrain.FreezeSeconds)}", "One tower");
+        AssertEquals(Lines(2400, 30, 2), $"-$2,400 / {GildebloonTexts.GildebloonTowersFrozen.Shown(30, GildebloonBrain.FreezeSeconds)} / " +
+            GildebloonTexts.GildebloonFarmsLocked.Shown(2, GildebloonBrain.SeizeSeconds), "Many towers and farms");
         AssertEquals(Lines(80, 0, 1), $"-$80 / {oneFarm}", "One farm");
         AssertEquals(GildebloonHud.BannerText(new GildebloonBrain.Repossession(80, 0, 0, 50, boss)),
             repossessionTitle + "\n<size=60%>-$80</size>", "Only cash");
@@ -320,7 +320,7 @@ public class GildebloonBrainTest : GildebloonTest
         menu.SelectTower(farmView);
         yield return new WaitForSecondsRealtime(1);
         var line = AssertNotNull(GildebloonHud.SeizedLine, "The selected farm's time left shows")!;
-        Assert(Enumerable.Range(1, GildebloonBrain.SeizeSeconds).Any(seconds => line.ShowsExactly(GildebloonTexts.GildebloonSeizedFor.T(seconds))),
+        Assert(Enumerable.Range(1, GildebloonBrain.SeizeSeconds).Any(seconds => line.ShowsExactly(GildebloonTexts.GildebloonSeizedFor.Shown(seconds))),
             $"Seized line: {line.Shown()}");
         var folder = System.Environment.GetEnvironmentVariable(ScreenshotTour.EnvironmentVariable);
         if (!string.IsNullOrEmpty(folder)) yield return ScreenshotTour.Capture(folder, "gildebloon-tower-menu");

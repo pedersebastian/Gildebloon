@@ -44,7 +44,7 @@ public static class GildebloonLook
         Gildebloon.CollectorKind(bloon.bloonModel?.id) is { } kind ? (kind.Width, kind.Middle) : (25.9f, 0);
 
     /// <summary>The mutator the game gives bloons a boss sends, which dresses them in the boss's skin</summary>
-    public const string BossSkinMutator = CbcApi.BossSkinMutator;
+    public static string BossSkinMutator => CbcApi.BossSkinMutator;
 
     /// <summary>The textures the parts get, by the start of their mesh's name ("Gold_Coin" gets Gold)</summary>
     private static readonly string[] TextureNames = {"Gold", "GoldElite", "Iron", "IronElite", "Sack"};

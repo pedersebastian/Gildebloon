@@ -1,4 +1,6 @@
 using BTD_Mod_Helper.Api;
+using BTD_Mod_Helper.Extensions;
+using CustomBossChallenge.Api;
 
 namespace GildebloonMod;
 
@@ -9,6 +11,13 @@ namespace GildebloonMod;
 internal static class GildebloonTexts
 {
     private static string Key(string name, string english) => ModContent.Localize<ModMain>(name, english);
+
+    /// <summary>
+    /// A text as it goes on screen: in the player's language, and shaped for Arabic, which CBC's own <c>.T()</c> only
+    /// does for CBC's keys
+    /// </summary>
+    public static string Shown(this string key, params object[] args) =>
+        string.Format(CbcText.Shape(key.Localize()), args);
 
     public static readonly string GildebloonRepossessionTitle = Key(nameof(GildebloonRepossessionTitle), "Repossession!");
     public static readonly string GildebloonTowerFrozen = Key(nameof(GildebloonTowerFrozen), "1 tower frozen for {0} s");

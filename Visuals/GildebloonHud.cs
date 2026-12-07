@@ -156,17 +156,17 @@ public static class GildebloonHud
     /// "2 Banana Farms locked for 12 s"
     /// </summary>
     public static string BannerText(GildebloonBrain.Repossession repossession) =>
-        GildebloonTexts.GildebloonRepossessionTitle.T() + "\n<size=60%>" + string.Join("\n", BannerLines(repossession)) + "</size>";
+        GildebloonTexts.GildebloonRepossessionTitle.Shown() + "\n<size=60%>" + string.Join("\n", BannerLines(repossession)) + "</size>";
 
     /// <summary>The banner's lines under its title</summary>
     public static List<string> BannerLines(GildebloonBrain.Repossession repossession)
     {
         var lines = new List<string>();
         if (repossession.Cash > 0) lines.Add("-$" + Money(repossession.Cash));
-        if (repossession.Frozen == 1) lines.Add(GildebloonTexts.GildebloonTowerFrozen.T(GildebloonBrain.FreezeSeconds));
-        else if (repossession.Frozen > 1) lines.Add(GildebloonTexts.GildebloonTowersFrozen.T(repossession.Frozen, GildebloonBrain.FreezeSeconds));
-        if (repossession.Farms == 1) lines.Add(GildebloonTexts.GildebloonFarmLocked.T(GildebloonBrain.SeizeSeconds));
-        else if (repossession.Farms > 1) lines.Add(GildebloonTexts.GildebloonFarmsLocked.T(repossession.Farms, GildebloonBrain.SeizeSeconds));
+        if (repossession.Frozen == 1) lines.Add(GildebloonTexts.GildebloonTowerFrozen.Shown(GildebloonBrain.FreezeSeconds));
+        else if (repossession.Frozen > 1) lines.Add(GildebloonTexts.GildebloonTowersFrozen.Shown(repossession.Frozen, GildebloonBrain.FreezeSeconds));
+        if (repossession.Farms == 1) lines.Add(GildebloonTexts.GildebloonFarmLocked.Shown(GildebloonBrain.SeizeSeconds));
+        else if (repossession.Farms > 1) lines.Add(GildebloonTexts.GildebloonFarmsLocked.Shown(repossession.Farms, GildebloonBrain.SeizeSeconds));
         return lines;
     }
 
@@ -187,7 +187,7 @@ public static class GildebloonHud
             : GildebloonBrain.SeizedNow().Where(entry => entry.Tower != null && entry.Tower.Pointer == selected.Pointer)
                 .Select(entry => (float?) entry.SecondsLeft).FirstOrDefault();
         seizedLine.gameObject.SetActive(seized != null);
-        if (seized is { } left) seizedLine.text = GildebloonTexts.GildebloonSeizedFor.T(Math.Ceiling(left));
+        if (seized is { } left) seizedLine.text = GildebloonTexts.GildebloonSeizedFor.Shown(Math.Ceiling(left));
     }
 
     /// <summary>How many Repossessions the HUD showed, for tests</summary>
