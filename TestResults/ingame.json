@@ -2,14 +2,14 @@
   "mod": "Gildebloon",
   "modVersion": "1.0.0",
   "gameVersion": "58.1",
-  "commit": "106b8b316fadb14f0dc5792615c543c7bb49f2d8",
+  "commit": "43acc10d03620c3e22cc9938c2212ce3edff8c04",
   "dirty": false,
-  "sourceHash": "d1a504ad0a548f8afd6577cbbc086e8d08852b6f7a77cd766aa16ecd6150d525",
+  "sourceHash": "3c3623d22d5ea17d827be07bcc49b21c649fdf2757bb09957dc7ffdce9b011dc",
   "suite": "full",
   "language": "English",
   "passed": 21,
   "failed": [],
   "skipped": {},
   "onRequest": {},
-  "finished": "2026-12-07T18:24:11Z"
+  "finished": "2026-12-07T20:00:57Z"
 }
