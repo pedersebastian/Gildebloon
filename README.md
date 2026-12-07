@@ -9,6 +9,63 @@ its Boss Creator once both are installed. Not released yet.
 
 [![Requires BTD6 Mod Helper](https://raw.githubusercontent.com/gurrenm3/BTD-Mod-Helper/master/banner.png)](https://github.com/gurrenm3/BTD-Mod-Helper#readme)
 
+## How the boss fights
+
+Gildebloon is after your cash more than your lives. What it takes goes into its **Vault**, and you get it back with a
+bonus if you beat it. The numbers below are its own, before any changes you make to the boss in Custom Boss Challenge.
+
+### All the time
+
+- **Toll:** every 6 seconds it takes 2% of your cash (Elite: 4%). There is no upper limit, so sitting on a pile of money
+  costs you. Stolen cash does not count as spent in Least Cash.
+- **Skittish:** if it loses 10% of its full health within one second, it dashes ahead along the track. It can do this at
+  most once every 3 seconds.
+- **Tarnish:** hits from the Alchemist and the Glue Gunner do 50% more damage to it. Damage over time gets no bonus.
+- **Guarding its gold:** upgrades that can make money (for example Supply Drop, Merchantman or Rubber to Gold) do only
+  half damage to it, and so do towers in range of a Monkey Town.
+- **Interest (Elite only):** when nothing has hit it for 2 seconds, the cash in its Vault grows by 1% each second. This
+  gives it no shield, and is part of what you get back.
+
+### At each skull: Repossession!
+
+Normal Gildebloon has 4 skulls (at 80, 60, 40 and 20% health), Elite has 7 (one for every 12.5% lost). No single hit
+takes it past a skull. At each one:
+
+- It can't be damaged for 3 seconds.
+- It takes 10% of your cash (Elite: 15%) and turns it into a **gold shield**, at most 10% of its full health (Elite:
+  15%). The shield lasts 8 seconds (Elite: 10) after it can be damaged again, unless you break it first. While the
+  shield is up, Gildebloon moves at half speed.
+- Towers near it stop attacking for 3 seconds. Banana Farms near it are locked for 12 seconds: they stop working and
+  can't be sold. The reach grows with the tier.
+- It sends **Tax Collectors**, golden MOAB-class bloons. One that leaks costs no lives, but takes a share of your cash:
+  MOAB 5%, BFB 8%, ZOMG 10%, fortified ZOMG 12%. While Gildebloon is alive, that cash goes into the Vault.
+
+### Beating it
+
+Beat it and it pays back what is in its Vault and a fifth more (in CHIMPS: no extra fifth). If it leaks, you lose as
+with any boss.
+
+### Tier by tier
+
+| Tier | Health | Elite health | Tax Collectors per skull | Elite Tax Collectors per skull | Reach at a skull |
+|---|---|---|---|---|---|
+| 1 | 12,000 | 30,000 | 2 MOABs | 2 BFBs | 50 |
+| 2 | 45,000 | 180,000 | 2 MOABs | 2 BFBs | 55 |
+| 3 | 200,000 | 1,150,000 | 3 BFBs | 3 ZOMGs | 60 |
+| 4 | 450,000 | 4,700,000 | 3 BFBs | 3 fortified ZOMGs | 65 |
+| 5 | 1,900,000 | 22,000,000 | 4 ZOMGs | 4 fortified ZOMGs | 70 |
+
+It also gets a little faster with each tier. Elite moves as fast as normal.
+
+### Gold Rush rounds
+
+With **Boss Event Rounds** on, you play Gildebloon's own rounds, Gold Rush, up to round 140. They are about as strong as
+the normal rounds, but with more metal bloons from round 11, tighter groups of MOAB-class bloons from round 40, and a
+short, dense rush on the round before each boss (39, 59, 79, 99 and 119). In CHIMPS you get the CHIMPS events' rounds
+instead, unless you choose the boss's own.
+
+The design, the reasons behind the numbers and how it all is built are in [docs/gildebloon.md](docs/gildebloon.md).
+
 ## Building and testing
 
 Keep this folder next to `CustomBossChallenge` in Mod Sources.
@@ -30,4 +87,10 @@ to `UnityProject/Assets/Editor` there, run it as CBC's CONTRIBUTING.md runs `Bui
 `-executeMethod BuildGildebloon.Build` and without `-nographics`, and move the new files from CBC's `Bundles/` and
 `Images/` here.
 
-How the boss works is in [docs/gildebloon.md](docs/gildebloon.md), and the boss API in CBC's `docs/boss-api.md`.
+The boss API is described in CBC's `docs/boss-api.md`.
+
+## AI disclaimer
+
+This mod was made with the help of AI. Most of the code, tests, documentation and translations were written by
+Claude (Anthropic) through Claude Code, guided, reviewed and play-tested by me. The translations are machine-made and
+may sound unnatural in some languages; corrections are welcome as an issue or a pull request in this repository.
