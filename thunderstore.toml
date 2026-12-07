@@ -25,6 +25,10 @@ target = "Gildebloon.dll"
 source = "./CHANGELOG.md"
 target = "./CHANGELOG.md"
 
+[[build.copy]]
+source = "./LICENSE"
+target = "./LICENSE"
+
 [publish]
 repository = "https://thunderstore.io"
 communities = ["bloons-td-6"]
