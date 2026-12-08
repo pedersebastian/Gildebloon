@@ -1190,3 +1190,36 @@ public class GildebloonCostTest : GildebloonTest
         found(System.GC.GetTotalMemory(true) / 1048576.0, Il2CppSystem.GC.GetTotalMemory(false) / 1048576.0);
     }
 }
+
+/// <summary>In CHIMPS it pays back what is in its Vault and no more, which it learns from the tick's context</summary>
+public class GildebloonChimpsPayoutTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
+        var dcm = WeakBossDcm();
+        dcm.mode = BossOptions.ChimpsMode;
+        dcm.startRules.cash = 20000;
+        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+
+        var bridge = InGame.instance.bridge;
+        var manager = bridge.Simulation.map.spawner.bossBloonManager;
+        bridge.SetFastForward(true);
+        bridge.StartRound();
+        yield return WaitFor(() => manager.CurrentBoss != null, "Gildebloon arriving", 90);
+        yield return WaitFor(() => GildebloonBrain.Stolen > 0, "A theft", 30);
+        PlaceStrongTower(InGame.instance.GetGameModel().GetTowerFromId("DartMonkey"));
+        var start = Time.realtimeSinceStartup;
+        while (!bridge.Simulation.gameWon)
+        {
+            if (Time.realtimeSinceStartup - start > 240) Fail("Gildebloon wasn't beaten");
+            if (!bridge.AreRoundsActive()) bridge.StartRound();
+            yield return null;
+        }
+
+        Log($"CHIMPS payout {GildebloonBrain.LastPayout}, stolen {GildebloonBrain.TotalStolen}");
+        Assert(GildebloonBrain.LastPayout > 0, "It paid the Vault back");
+        Assert(GildebloonBrain.LastPayout <= GildebloonBrain.TotalStolen, "No extra on top in CHIMPS");
+        yield return ToMainMenu();
+    }
+}
