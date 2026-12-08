@@ -1,15 +1,3 @@
 global using BTD_Mod_Helper.Extensions;
-global using CustomBossChallenge;
 global using CustomBossChallenge.Api;
-global using CustomBossChallenge.Api.Testing;
-global using CustomBossChallenge.Config;
-global using CustomBossChallenge.Creator;
-global using CustomBossChallenge.Menus;
-global using CustomBossChallenge.Persistence;
-global using CustomBossChallenge.Tests;
-global using CustomBossChallenge.Visuals;
 global using Api = CustomBossChallenge.Api;
-global using Config = CustomBossChallenge.Config;
-global using Menus = CustomBossChallenge.Menus;
-global using Persistence = CustomBossChallenge.Persistence;
-global using Visuals = CustomBossChallenge.Visuals;

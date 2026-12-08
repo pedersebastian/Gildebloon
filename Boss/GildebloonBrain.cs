@@ -204,9 +204,9 @@ public static class GildebloonBrain
     }
 
     /// <summary>Runs one simulation frame</summary>
-    public static void Tick(BossBloonManager manager)
+    public static void Tick(BossTickContext context)
     {
-        if (!CustomBossState.IsActive) return;
+        var manager = context.Manager;
         var sim = manager.sim;
         if (sim == null) return;
         var frame = (long) sim.time.elapsed;
@@ -218,7 +218,7 @@ public static class GildebloonBrain
         var id = boss?.bloonModel?.id;
         if (boss == null || !Gildebloon.IsGildebloon(id))
         {
-            if (vault != null) Gone(sim, manager);
+            if (vault != null) Gone(sim, context);
             return;
         }
 
@@ -318,8 +318,8 @@ public static class GildebloonBrain
     private static Vault Start(Bloon boss, long frame)
     {
         var id = boss.bloonModel.id;
-        var elite = id.Contains(TierBossMath.EliteSuffix);
-        var tier = TierMath.TierOf(id);
+        var elite = Gildebloon.IsElite(id);
+        var tier = Gildebloon.TierOf(id);
         var factor = ShieldPerCashFor(elite, tier);
         // A boss brought back by a retry or a continued game keeps its shield; the Vault is worked out from it
         var armour = Armour(boss);
@@ -336,16 +336,15 @@ public static class GildebloonBrain
     /// <summary>
     /// The Gildebloon being run is gone: beaten, it pays back what it stole; leaked, the game is over anyway
     /// </summary>
-    private static void Gone(Simulation sim, BossBloonManager manager)
+    private static void Gone(Simulation sim, BossTickContext context)
     {
         var gone = vault!;
         vault = null;
         foreach (var (tower, _, _) in Seized) Release(tower);
         Seized.Clear();
-        if (CustomBossState.HighestDefeatedTier < gone.Tier || gone.Stolen <= 0) return;
+        if (context.HighestDefeatedTier < gone.Tier || gone.Stolen <= 0) return;
 
-        var chimps = InGameData.CurrentGame?.selectedMode == BossOptions.ChimpsMode;
-        var payout = Math.Floor(gone.Stolen * (chimps ? 1 : PayoutFactor));
+        var payout = Math.Floor(gone.Stolen * (context.IsChimps ? 1 : PayoutFactor));
         sim.AddCash(payout, Simulation.CashType.Normal, CashIndex, Simulation.CashSource.Normal, null, false);
         LastPayout = payout;
         Tell(CashTaken, -payout);
@@ -402,7 +401,6 @@ public static class GildebloonBrain
     /// <summary>A Tax Collector leaked: it takes a share of the cash, into the Vault if Gildebloon is still alive</summary>
     public static void CollectorLeaked(Bloon collector)
     {
-        if (!CustomBossState.IsActive) return;
         var sim = collector.Sim;
         if (sim == null) return;
 
@@ -459,7 +457,7 @@ public static class GildebloonBrain
     /// <summary>How many of its skulls the boss has passed, from its health</summary>
     private static int SkullsPassed(Bloon boss)
     {
-        var skulls = SkullModifier.GetSkulls(boss.bloonModel);
+        var skulls = ModCustomBoss.SkullsOf(boss.bloonModel);
         if (skulls == null || boss.bloonModel.maxHealth <= 0) return 0;
         var share = boss.health / (double) boss.bloonModel.maxHealth;
         return skulls.Count(skull => share <= skull);

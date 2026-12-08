@@ -50,9 +50,9 @@ public sealed class GildebloonBoss : ModCustomBoss
     public override bool OnUpdate(BossFrameContext context)
     {
         Guard("Vault", GildebloonHud.Update);
-        Guard("look", GildebloonLook.Update);
+        Guard("look", () => GildebloonLook.Update(context.InMatch));
         Guard("pile of money", GildebloonMapLook.Update);
-        Guard("Repossession", GildebloonSeizeLook.Update);
+        Guard("Repossession", () => GildebloonSeizeLook.Update(context.InMatch));
         return GildebloonHud.Busy || GildebloonLook.Busy || GildebloonSeizeLook.Busy || GildebloonMapLook.Busy;
     }
 
@@ -87,9 +87,6 @@ public sealed class GildebloonBoss : ModCustomBoss
         return reader.ReadToEnd();
     }
 
-    /// <summary>The rounds of <see cref="RoundsResource"/>, read the way CBC reads them</summary>
-    public static IReadOnlyList<ChimpsRoundSet.Round> Rounds() => ChimpsRoundSet.Parse(ReadRounds()!);
-
     // It takes cash, freezes towers and locks farms: as hard as Lych, whose abilities take buffs away. Each skull is a
     // Repossession, a bigger share of the cash each time.
     public override double DifficultyWeight => 0.75;
@@ -110,7 +107,7 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override void OnMatchEnd(BossMatchContext context) => GildebloonBrain.Reset();
 
-    public override void OnTick(BossTickContext context) => GildebloonBrain.Tick(context.Manager);
+    public override void OnTick(BossTickContext context) => GildebloonBrain.Tick(context);
 
     // The Tax Collectors: no boss skin, and a leak takes cash instead of lives
     public override IReadOnlyCollection<string> OwnedBloonIds => Gildebloon.CollectorKinds.Select(kind => kind.Id).ToArray();

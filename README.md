@@ -87,7 +87,13 @@ to `UnityProject/Assets/Editor` there, run it as CBC's CONTRIBUTING.md runs `Bui
 `-executeMethod BuildGildebloon.Build` and without `-nographics`, and move the new files from CBC's `Bundles/` and
 `Images/` here.
 
-The boss API is described in CBC's `docs/boss-api.md`.
+The boss API is described in CBC's `docs/boss-api.md`. The mod's own code uses nothing else of CBC; check a Release
+build (it has no tests, which use more) with:
+
+```
+dotnet build -c Release
+pwsh -File tools/check-cbc-surface.ps1 -Dll <path to the built Gildebloon.dll>
+```
 
 ## AI disclaimer
 

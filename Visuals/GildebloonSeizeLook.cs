@@ -82,7 +82,7 @@ public static class GildebloonSeizeLook
     public static bool Busy => Padlocks.Count > 0 || Rings.Count > 0 || Coins.Count > 0 || Opening.Count > 0;
 
     /// <summary>Called every frame</summary>
-    public static void Update()
+    public static void Update(bool inMatch)
     {
         if (!subscribed)
         {
@@ -90,7 +90,7 @@ public static class GildebloonSeizeLook
             GildebloonBrain.Repossessed += OnRepossessed;
         }
 
-        if (!CustomBossState.IsActive || InGame.instance?.bridge?.Simulation == null)
+        if (!inMatch || InGame.instance?.bridge?.Simulation == null)
         {
             Clear();
             return;

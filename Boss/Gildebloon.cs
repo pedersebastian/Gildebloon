@@ -22,20 +22,16 @@ public static class Gildebloon
     /// <summary>The name it goes by in files, codes and the game (#363: the name of a boss is what is stored)</summary>
     public const string Name = "Gildebloon";
 
+    private static GildebloonBoss Definition => BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>();
+
     /// <summary>
-    /// What the mod calls it for this run (<see cref="BossList"/>); never stored. Throws when it isn't registered, which
-    /// the boss API does at start (<see cref="GildebloonBoss"/>).
+    /// What the mod calls it for this run (<see cref="ModCustomBoss.Boss"/>); never stored. Throws when it isn't
+    /// registered, which the boss API does at start (<see cref="GildebloonBoss"/>).
     /// </summary>
-    public static Il2CppAssets.Scripts.Data.Boss.BossType Boss =>
-        BossList.TryParse(Name, out var boss) && BossList.IsModBoss(boss)
-            ? boss
-            : throw new System.InvalidOperationException("Gildebloon is not registered as a boss");
+    public static Il2CppAssets.Scripts.Data.Boss.BossType Boss => Definition.Boss;
 
     /// <summary>Whether the boss is Gildebloon, not another mod's boss or one of the game's</summary>
-    public static bool Is(Il2CppAssets.Scripts.Data.Boss.BossType boss) => BossList.IsModBoss(boss) && BossList.Name(boss) == Name;
-
-    /// <summary>Whether the setup has Gildebloon for itself or one of its tiers</summary>
-    public static bool IsIn(BossOptions options) => BossList.TryParse(Name, out var boss) && options.Uses(boss);
+    public static bool Is(Il2CppAssets.Scripts.Data.Boss.BossType boss) => Definition.IsRegistered && boss == Definition.Boss;
 
     /// <summary>The id of its model of a tier, e.g. "GildebloonElite3"</summary>
     public static string IdOf(bool elite, int tier) => $"{Name}{(elite ? "Elite" : "")}{tier}";
@@ -146,9 +142,9 @@ public static class Gildebloon
 
         foreach (var elite in new[] {false, true})
         {
-            for (var tier = 1; tier <= TierMath.VanillaTiers; tier++)
+            for (var tier = 1; tier <= CbcApi.Tiers; tier++)
             {
-                var source = BossOptions.BossIdOf(Il2CppAssets.Scripts.Data.Boss.BossType.Bloonarius, elite, tier);
+                var source = Definition.HostModelId(elite, tier);
                 if (!gameModel.DoesBloonExist(source)) continue;
                 var collector = CollectorFor(elite, tier);
                 var model = Create(gameModel.GetBloon(source), elite, tier,
@@ -366,5 +362,11 @@ public static class Gildebloon
     public static bool IsCollector(string? id) => CollectorKind(id) != null;
 
     /// <summary>Whether a model id is one of Gildebloon's tiers, e.g. "GildebloonElite3"</summary>
-    public static bool IsGildebloon(string? id) => BossRegistry.Default.ParseModelId(id) is {Boss: {IsMod: true, Name: Name}};
+    public static bool IsGildebloon(string? id) => Definition.TryParseModelId(id, out _, out _);
+
+    /// <summary>Whether a model id is one of its Elite tiers</summary>
+    public static bool IsElite(string? id) => Definition.TryParseModelId(id, out var elite, out _) && elite;
+
+    /// <summary>The tier a model id is one of, or 0</summary>
+    public static int TierOf(string? id) => Definition.TryParseModelId(id, out _, out var tier) ? tier : 0;
 }

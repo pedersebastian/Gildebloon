@@ -29,6 +29,12 @@
         <None Remove="UnitTests\**;UnityProject\**" />
     </ItemGroup>
 
+    <!-- The in-game tests use more of CBC than the boss API, so a released mod has none of them: a change inside CBC can
+         then not break it. The tests run on a Debug build. -->
+    <ItemGroup Condition="'$(Configuration)' == 'Release'">
+        <Compile Remove="Tests\**" />
+    </ItemGroup>
+
     <ItemGroup>
         <EmbeddedResource Include="RoundSets\gildebloon.json" LogicalName="Gildebloon.gildebloon.json" />
         <EmbeddedResource Include="Bundles\gildebloon.layout.json" LogicalName="Gildebloon.gildebloon.layout.json" />

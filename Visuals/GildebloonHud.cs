@@ -173,8 +173,8 @@ public static class GildebloonHud
     /// <summary>The line under the Vault while a seized tower is selected, for tests</summary>
     public static TMP_Text? SeizedLine => seizedLine != null && seizedLine.gameObject.activeSelf ? seizedLine : null;
 
-    /// <summary>Cash the way the game shows it, in any language: "12,345" (<see cref="ShownNumber"/>)</summary>
-    private static string Money(double cash) => ShownNumber.Grouped((long) Math.Round(cash));
+    /// <summary>Cash the way the game shows it, in any language: "12,345"</summary>
+    private static string Money(double cash) => ((long) Math.Round(cash)).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
     private static TMP_Text? seizedLine;
 

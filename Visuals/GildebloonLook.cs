@@ -269,12 +269,11 @@ public static class GildebloonLook
     /// <summary>Whether there is something of the look left to put away, which the frames after a match do</summary>
     public static bool Busy => Looks.Count > 0 || Leaving.Count > 0 || Bursts.Count > 0;
 
-    /// <summary>Called every frame</summary>
-    public static void Update()
+    /// <summary>Called every frame, also after the match while something is left to put away</summary>
+    public static void Update(bool inMatch)
     {
         var sim = InGame.instance?.bridge?.Simulation;
-        if (!CustomBossState.IsActive || sim == null ||
-            CustomBossState.ActiveOptions is not {} active || !Gildebloon.IsIn(active))
+        if (!inMatch || sim == null)
         {
             ClearAll();
             return;
@@ -322,7 +321,7 @@ public static class GildebloonLook
 
             look = new Shown {Bloon = bloon, Collector = collector, Graphic = graphic.Pointer, GraphicObject = graphic.gameObject};
             // The game builds a new display over a few frames; the look waits until it has its parts
-            if (!Attach(look, graphic.gameObject, bloon.bloonModel.id.Contains(TierBossMath.EliteSuffix))) return;
+            if (!Attach(look, graphic.gameObject, Gildebloon.IsElite(bloon.bloonModel.id))) return;
             Looks[bloon.Pointer] = look;
             // after the skull's Repossession, which sends them
             if (collector) Boss?.Body?.Player.Queue("Dispatch");
@@ -963,7 +962,7 @@ public static class GildebloonLook
 
     private static int SkullsPassed(Bloon boss)
     {
-        var skulls = SkullModifier.GetSkulls(boss.bloonModel);
+        var skulls = ModCustomBoss.SkullsOf(boss.bloonModel);
         if (skulls == null || boss.bloonModel.maxHealth <= 0) return 0;
         var share = boss.health / (double) boss.bloonModel.maxHealth;
         return skulls.Count(skull => share <= skull);
