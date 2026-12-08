@@ -10,3 +10,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Gildebloon, a golden vault boss for Custom Boss Challenge, as a mod of its own.
+- After a free retry or in a continued game, its Vault holds what it held in the round you go back to (#4).

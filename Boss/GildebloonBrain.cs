@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using BTD_Mod_Helper;
@@ -192,12 +193,39 @@ public static class GildebloonBrain
     /// <summary>Elite's Interest went into the Vault, with how much</summary>
     public static event Action<double>? InterestAdded;
 
+    /// <summary>The Vault a retry or a continued game brought back, until its boss is seen again</summary>
+    private static (int Tier, double Stolen)? resumed;
+
+    /// <summary>
+    /// What CBC keeps with each round, since the game's own save has none of it: the tier whose Vault it is, what is in
+    /// the Vault, and what has been stolen in the match. Null with nothing stolen.
+    /// </summary>
+    public static string? Save()
+    {
+        var (tier, stolen) = vault != null ? (vault.Tier, vault.Stolen) : resumed ?? (0, 0);
+        return tier == 0 && TotalStolen <= 0 ? null : FormattableString.Invariant($"1|{tier}|{stolen}|{TotalStolen}");
+    }
+
+    /// <summary>Takes back what <see cref="Save"/> gave; anything else is ignored</summary>
+    public static void Resume(string? state)
+    {
+        var parts = state?.Split('|');
+        if (parts is not ["1", _, _, _] ||
+            !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var tier) ||
+            !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var stolen) ||
+            !double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var total)) return;
+
+        resumed = tier > 0 && stolen >= 0 ? (tier, stolen) : null;
+        TotalStolen = total;
+    }
+
     /// <summary>Forgets the last match; a new or restarted match starts here</summary>
     public static void Reset()
     {
         foreach (var (tower, _, _) in Seized) Release(tower);
         Seized.Clear();
         vault = null;
+        resumed = null;
         LastPayout = 0;
         TotalStolen = 0;
         Dashes = 0;
@@ -321,12 +349,15 @@ public static class GildebloonBrain
         var elite = Gildebloon.IsElite(id);
         var tier = Gildebloon.TierOf(id);
         var factor = ShieldPerCashFor(elite, tier);
-        // A boss brought back by a retry or a continued game keeps its shield; the Vault is worked out from it
+        // A boss brought back by a retry or a continued game keeps its shield, and its Vault is what was saved with the
+        // round; without that (another tier's, or none) it is worked out from the shield
         var armour = Armour(boss);
+        var stolen = resumed is { } saved && saved.Tier == tier ? saved.Stolen : Math.Floor(armour / factor);
+        resumed = null;
         ModHelper.Msg<ModMain>($"{id} arrives{(armour > 0 ? $" with {armour} shield" : "")}");
         return new Vault
         {
-            BossId = id, Elite = elite, Tier = tier, Stolen = Math.Floor(armour / factor),
+            BossId = id, Elite = elite, Tier = tier, Stolen = stolen,
             NextToll = frame + TollSeconds * FramesPerSecond, NextInterest = frame + FramesPerSecond, LastHit = frame,
             Health = boss.health, Armour = armour, Skulls = SkullsPassed(boss), Distance = boss.DistanceTraveled,
             ShieldMax = armour, ShieldUntil = frame + (long) ((elite ? EliteShieldSeconds : ShieldSeconds) * FramesPerSecond)

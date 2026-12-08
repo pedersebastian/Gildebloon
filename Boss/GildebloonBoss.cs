@@ -103,7 +103,13 @@ public sealed class GildebloonBoss : ModCustomBoss
     public override int EliteOwnSkulls => 7;
 
     // What it does in a match is its brain's (#25), run through the boss API's hooks
-    public override void OnMatchStart(BossMatchContext context) => GildebloonBrain.Reset();
+    public override void OnMatchStart(BossMatchContext context)
+    {
+        GildebloonBrain.Reset();
+        GildebloonBrain.Resume(context.ResumedState);
+    }
+
+    public override string? SaveState(BossMatchContext context) => GildebloonBrain.Save();
 
     public override void OnMatchEnd(BossMatchContext context) => GildebloonBrain.Reset();
 
