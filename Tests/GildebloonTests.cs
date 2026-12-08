@@ -1223,3 +1223,66 @@ public class GildebloonChimpsPayoutTest : GildebloonTest
         yield return ToMainMenu();
     }
 }
+
+/// <summary>
+/// The Vault comes back with the round: after Retry Last Round and in a continued game it holds what it held when the
+/// round was saved, not what the shield would give
+/// </summary>
+public class GildebloonVaultRetryTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
+        var dcm = WeakBossDcm();
+        dcm.startRules.cash = 20000;
+        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+
+        var bridge = InGame.instance.bridge;
+        var manager = bridge.Simulation.map.spawner.bossBloonManager;
+        bridge.SetFastForward(true);
+        bridge.StartRound();
+        yield return WaitFor(() => manager.CurrentBoss != null, "Gildebloon arriving", 90);
+        yield return WaitFor(() => GildebloonBrain.Stolen > 0, "A theft", 30);
+
+        // Rounds until one is saved with cash in the Vault
+        var saved = 0d;
+        var start = Time.realtimeSinceStartup;
+        while ((saved = SavedVault()) <= 0)
+        {
+            if (Time.realtimeSinceStartup - start > 180) Fail("No round was saved with cash in the Vault");
+            if (!bridge.AreRoundsActive()) bridge.StartRound();
+            yield return null;
+        }
+        Log($"saved with ${saved} in the Vault");
+
+        InGame.instance.SetHealth(1);
+        Il2CppAssets.Scripts.Unity.UI_New.GameOver.BossDefeatScreen? screen = null;
+        yield return LoseAndOpenDefeatScreen(found => screen = found);
+        saved = SavedVault();
+        Assert(saved > 0, "The round retried has cash in the Vault");
+        screen!.retryButton.onClick.Invoke();
+        yield return WaitForEachFrame(() => !GildebloonBrain.Active, "The match loading again", 30);
+        yield return WaitForEachFrame(() => GildebloonBrain.Active, "Gildebloon coming back", 30);
+        AssertEquals(GildebloonBrain.Stolen, saved, "The Vault after Retry Last Round");
+        Assert(GildebloonBrain.TotalStolen >= saved, "What was stolen in the match is kept too");
+
+        yield return ToMainMenu();
+        var game = AssertNotNull(CustomBossRetries.Store.TryLoad(), "The game to continue")!;
+        saved = SavedVault();
+        Assert(saved > 0, "The round continued has cash in the Vault");
+        CustomBossState.Clear();
+        BossGameLauncher.Continue(game);
+        yield return WaitForEachFrame(() => GildebloonBrain.Active, "Gildebloon in the continued game", 60);
+        AssertEquals(GildebloonBrain.Stolen, saved, "The Vault of the continued game");
+        yield return ToMainMenu();
+    }
+
+    /// <summary>What the Vault held in the last saved round, or 0 when that round has none</summary>
+    private static double SavedVault()
+    {
+        var states = CustomBossRetries.Store.TryLoad()?.Latest.Snapshot.BossStates;
+        return states != null && states.TryGetValue(BossList.Name(Gildebloon.Boss), out var state)
+            ? double.Parse(state.Split('|')[2], System.Globalization.CultureInfo.InvariantCulture)
+            : 0;
+    }
+}
