@@ -1152,8 +1152,8 @@ public class GildebloonCostTest : GildebloonTest
 
         if (timeIt)
         {
-            var parts = new[] {"Look Gildebloon", "Boss Gildebloon"};
-            var start = parts.ToDictionary(part => part, part => FrameTicks(part));
+            var gildebloon = BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>();
+            var start = FrameTicks(gildebloon);
             var frames = 0;
             var began = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - began < 4)
@@ -1161,11 +1161,10 @@ public class GildebloonCostTest : GildebloonTest
                 frames++;
                 yield return null;
             }
-            var ms = parts.ToDictionary(part => part, part =>
-                (FrameTicks(part) - start[part]) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frames);
-            Log($"a frame ({frames} frames): {string.Join(", ", ms.Select(m => $"{m.Key} {m.Value:0.000} ms"))}; together {ms.Values.Sum():0.000} ms");
+            var ms = (FrameTicks(gildebloon) - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frames;
+            Log($"a frame ({frames} frames): {ms:0.000} ms");
             // 2026-11-22: 0.9 ms before looking through the body only now and then and posing only parts that move
-            Assert(ms.Values.Sum() < 0.7, $"Gildebloon takes {ms.Values.Sum():0.000} ms a frame");
+            Assert(ms < 0.7, $"Gildebloon takes {ms:0.000} ms a frame");
         }
         yield return ToMainMenu();
     }

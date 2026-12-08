@@ -3,7 +3,6 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using GildebloonMod;
 
@@ -18,7 +17,7 @@ public class GildebloonWebDataTest : BossModTest
     {
         var folder = System.Environment.GetEnvironmentVariable("CBC_WEB_DATA");
         var boss = BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>();
-        var json = BossWebData.Of(boss);
+        var json = JObject.Parse(BossWebData.Of(boss));
         AssertEquals(boss.BossName, (string?) json["name"], "The file's boss");
         if (!string.IsNullOrEmpty(folder))
         {
@@ -37,8 +36,8 @@ public class GildebloonWebDataTest : BossModTest
             yield break;
         }
 
-        // Through text like the file, so floats compare equal to the numbers read back
-        Assert(JToken.DeepEquals(JToken.Parse(File.ReadAllText(committed)), JToken.Parse(json.ToString(Formatting.None))),
+        // Read from text like the file, so floats compare equal to the numbers read back
+        Assert(JToken.DeepEquals(JToken.Parse(File.ReadAllText(committed)), json),
             "CBC's web/src/data/modbosses/gildebloon.json is out of date: run this test with CBC_WEB_DATA=<CBC>/web/src/data");
     }
 }
