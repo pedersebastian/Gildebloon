@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A problem with Custom Boss Challenge itself
+    url: https://github.com/pedersebastian/CustomBossChallenge/issues/new/choose
+    about: The Boss Creator, other bosses or anything that also happens without Gildebloon belongs in CBC's issues.
