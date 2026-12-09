@@ -13,7 +13,7 @@
         <Compile Include="..\Visuals\GildebloonBodyData.cs" Link="Mod\GildebloonBodyData.cs" />
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="xunit.v3" Version="4.0.3" />
+        <PackageReference Include="xunit.v3" Version="4.0.4" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="$(CbcRepo)\Shared\CustomBossChallenge.Shared.csproj" />
