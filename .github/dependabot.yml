@@ -1,0 +1,24 @@
+# Weekly update PRs for what the repo depends on, as in Custom Boss Challenge. Minor and patch updates come grouped, one
+# PR per ecosystem; major updates get a PR of their own.
+# The mod itself references the game, MelonLoader and CBC, not NuGet packages, so only the test project is listed. Not /,
+# whose Gildebloon.csproj imports the game's btd6.targets, which isn't on GitHub. UnitTests references CBC's Shared
+# project next to this repository, which Dependabot's checkout doesn't have: if its NuGet runs fail on that, drop the
+# nuget block rather than work around it.
+# Dependabot only moves version tags: the actions in build.yml pinned to @master get no updates (see #5).
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /UnitTests
+    schedule:
+      interval: weekly
+    groups:
+      tests:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]
