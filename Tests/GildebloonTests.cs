@@ -1262,9 +1262,9 @@ public class GildebloonVaultRetryTest : GildebloonTest
         yield return ToMainMenu();
     }
 
-    /// <summary>What the Vault held in the last saved round, or 0 when that round has none</summary>
+    /// <summary>What the Vault held in the last saved round, or 0 when no round is saved yet or that round has none</summary>
     private static double SavedVault() =>
-        SavedBossState(BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>()) is { } state
+        HasSavedGame && SavedBossState(BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>()) is { } state
             ? double.Parse(state.Split('|')[2], System.Globalization.CultureInfo.InvariantCulture)
             : 0;
 }
