@@ -52,8 +52,8 @@ public abstract class GildebloonTest : BossModTest
                 highest = manager.CurrentBossTier;
                 var (type, elite) = options.BossOf(highest);
                 AssertEquals(boss.bloonModel.id, options.BossId(highest), "Spawned boss");
-                AssertEquals(manager.sim.model.bossBloonType, BossList.Name(type), $"Boss type of tier {highest}");
-                AssertEquals(InGameData.CurrentGame.bossData.bossBloon, BossList.Host(type), $"Boss data of tier {highest}");
+                AssertEquals(manager.sim.model.bossBloonType, CbcApi.NameOf(type), $"Boss type of tier {highest}");
+                AssertEquals(InGameData.CurrentGame.bossData.bossBloon, CbcApi.HostOf(type), $"Boss data of tier {highest}");
                 Log($"tier {highest}: {boss.bloonModel.id}, {boss.health} health");
 
                 var ui = UnityEngine.Object.FindObjectOfType<Il2CppAssets.Scripts.Unity.UI_New.InGame.Races.BossUI>();
@@ -119,7 +119,7 @@ public class GildebloonModelTest : GildebloonTest
         {
             for (var tier = 1; tier <= TierMath.VanillaTiers; tier++)
             {
-                var id = BossOptions.BossIdOf(Gildebloon.Boss, elite, tier);
+                var id = BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>().ModelId(elite, tier);
                 Assert(game.DoesBloonExist(id), $"{id} exists");
                 var model = game.GetBloon(id);
                 AssertEquals(model.maxHealth, (elite ? Gildebloon.EliteHealth : Gildebloon.Health)[tier - 1], $"{id} health");
@@ -288,8 +288,7 @@ public class GildebloonBrainTest : GildebloonTest
         Assert(speed < boss.bloonModel.speedFrames * 0.75f, $"It is slowed while shielded: {speed} per frame");
         Assert(GildebloonHud.ShieldShown > 0.5f, $"The shield bar shows it: {GildebloonHud.ShieldShown}");
         yield return new WaitForSecondsRealtime(0.1f);
-        var folderNow = System.Environment.GetEnvironmentVariable(ScreenshotTour.EnvironmentVariable);
-        if (!string.IsNullOrEmpty(folderNow)) yield return ScreenshotTour.Capture(folderNow, "gildebloon-repossession-ring");
+        yield return Screenshot("gildebloon-repossession-ring");
         yield return new WaitForSecondsRealtime(0.3f);
         Assert(GildebloonHud.Repossessions > 0, "The Repossession was shown");
         var banner = AssertNotNull(GildebloonHud.Banner, "The Repossession banner shows")!;
@@ -302,7 +301,7 @@ public class GildebloonBrainTest : GildebloonTest
         Assert(GildebloonHud.CashShown > 0, "What it took showed at the cash");
         Assert(GildebloonSeizeLook.RingsShown > 0, "The ring showed how far it reached");
         AssertEquals(GildebloonSeizeLook.PadlockCount, GildebloonBrain.SeizedCount + GildebloonBrain.FrozenCount, "A padlock over each seized tower");
-        if (!string.IsNullOrEmpty(folderNow)) yield return ScreenshotTour.Capture(folderNow, "gildebloon-repossession");
+        yield return Screenshot("gildebloon-repossession");
 
         // The banner says what it took, a line each, in the right form
         string Lines(double cash, int frozen, int farms) =>
@@ -322,8 +321,7 @@ public class GildebloonBrainTest : GildebloonTest
         var line = AssertNotNull(GildebloonHud.SeizedLine, "The selected farm's time left shows")!;
         Assert(Enumerable.Range(1, GildebloonBrain.SeizeSeconds).Any(seconds => line.ShowsExactly(GildebloonTexts.GildebloonSeizedFor.Shown(seconds))),
             $"Seized line: {line.Shown()}");
-        var folder = System.Environment.GetEnvironmentVariable(ScreenshotTour.EnvironmentVariable);
-        if (!string.IsNullOrEmpty(folder)) yield return ScreenshotTour.Capture(folder, "gildebloon-tower-menu");
+        yield return Screenshot("gildebloon-tower-menu");
         Assert(!GildebloonHud.Panel!.gameObject.activeSelf, "The Vault makes way for the tower menu");
         var panel = AssertNotNull(GildebloonHud.Panel, "The Vault")!.transform;
         var bossUi = UnityEngine.Object.FindObjectOfType<Il2CppAssets.Scripts.Unity.UI_New.InGame.Races.BossUI>()!.transform;
@@ -358,9 +356,9 @@ public class GildebloonBrainTest : GildebloonTest
         var title = screen!.defeatedBossTxt.Shown();
         Log($"victory screen: {title} (as held: {screen.defeatedBossTxt.text})");
         Assert(title.Contains(Gildebloon.Name, StringComparison.OrdinalIgnoreCase), $"The victory screen names Gildebloon: {title}");
-        Assert(!title.Contains(BossList.Name(BossList.Host(Gildebloon.Boss)), StringComparison.OrdinalIgnoreCase),
+        Assert(!title.Contains(CbcApi.NameOf(CbcApi.HostOf(Gildebloon.Boss)), StringComparison.OrdinalIgnoreCase),
             $"The victory screen doesn't name Bloonarius: {title}");
-        if (!string.IsNullOrEmpty(folder)) yield return ScreenshotTour.Capture(folder, "gildebloon-victory");
+        yield return Screenshot("gildebloon-victory");
         yield return ToMainMenu();
     }
 }
@@ -382,7 +380,6 @@ public class GildebloonLookTest : GildebloonTest
         var options = new BossOptions {Tiers = 2, SpawnRounds = "40,41", TierBosses = "Gildebloon,GildebloonElite"};
         yield return LoadIntoGame(BossGameLauncher.BuildInGameData(WeakBossDcm(), options));
         var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
-        var folder = System.Environment.GetEnvironmentVariable(ScreenshotTour.EnvironmentVariable);
         foreach (var tier in new[] {1, 2})
         {
             manager.SpawnBoss(tier, false);
@@ -393,12 +390,12 @@ public class GildebloonLookTest : GildebloonTest
             Log($"tier {tier}: {manager.CurrentBoss?.bloonModel.id} with {renderers} renderers");
             Assert(renderers > 10, "The model has its parts");
             yield return new WaitForSecondsRealtime(2);
-            if (!string.IsNullOrEmpty(folder))
+            if (TakesScreenshots)
             {
-                yield return ScreenshotTour.Capture(folder, $"gildebloon-tier{tier}");
+                yield return Screenshot($"gildebloon-tier{tier}");
                 // again once Spawn has played (3.5 s) and its eyes are open, going along the track
                 yield return new WaitForSecondsRealtime(2.5f);
-                yield return ScreenshotTour.Capture(folder, $"gildebloon-tier{tier}-awake");
+                yield return Screenshot($"gildebloon-tier{tier}-awake");
             }
 
             // Hurt, the game swaps the body's parts (Elite's damage states); the Bloonarius body may show for a moment
@@ -419,7 +416,7 @@ public class GildebloonLookTest : GildebloonTest
                 Log($"tier {tier}: hurt to {boss.health}, body shown again {GildebloonLook.BodyShownAgain} times, at most {longest} frames");
                 Assert(longest <= 1, $"The Bloonarius body showed for {longest} frames in a row");
             }
-            if (!string.IsNullOrEmpty(folder)) yield return ScreenshotTour.Capture(folder, $"gildebloon-tier{tier}-hurt");
+            yield return Screenshot($"gildebloon-tier{tier}-hurt");
             manager.CurrentBoss?.Destroy();
             yield return new WaitForSecondsRealtime(1);
         }
@@ -447,10 +444,9 @@ public class GildebloonDefeatTest : GildebloonTest
             .Select(text => text.Shown()).Where(text => !string.IsNullOrWhiteSpace(text)));
         Log($"defeat screen: {texts}");
         Assert(texts.Contains(Gildebloon.Name, StringComparison.OrdinalIgnoreCase), $"The defeat screen names Gildebloon: {texts}");
-        Assert(!texts.Contains(BossList.Name(BossList.Host(Gildebloon.Boss)), StringComparison.OrdinalIgnoreCase),
+        Assert(!texts.Contains(CbcApi.NameOf(CbcApi.HostOf(Gildebloon.Boss)), StringComparison.OrdinalIgnoreCase),
             $"The defeat screen doesn't name Bloonarius: {texts}");
-        var folder = System.Environment.GetEnvironmentVariable(ScreenshotTour.EnvironmentVariable);
-        if (!string.IsNullOrEmpty(folder)) yield return ScreenshotTour.Capture(folder, "gildebloon-defeat");
+        yield return Screenshot("gildebloon-defeat");
         yield return ToMainMenu();
     }
 }
@@ -465,7 +461,6 @@ public class GildebloonNoBloonariusTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var folder = System.Environment.GetEnvironmentVariable(ScreenshotTour.EnvironmentVariable);
         var options = new BossOptions {Boss = Gildebloon.Boss, Elite = true, Tiers = 1, SpawnRounds = "40"};
         var dcm = WeakBossDcm();
         dcm.bloonModifiers.healthMultipliers.boss = 1;
@@ -484,7 +479,7 @@ public class GildebloonNoBloonariusTest : GildebloonTest
         Assert(Visuals.BossPresentation.MapEffects.All(name => !name.Contains("Bloonarius") ||
                 UnityEngine.GameObject.Find(name) == null), $"Bloonarius's map effects are hidden: {string.Join(", ", Visuals.BossPresentation.MapEffects)}");
         AssertNoBloonarius("before the boss");
-        if (!string.IsNullOrEmpty(folder)) yield return ScreenshotTour.Capture(folder, "gildebloon-pile");
+        yield return Screenshot("gildebloon-pile");
 
         var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
         manager.SpawnBoss(1, false);
@@ -530,18 +525,18 @@ public class GildebloonNoBloonariusTest : GildebloonTest
             }
             if (frames % 5 == 0) AssertNoBloonarius($"at {boss.health} health");
             collectorLooks = Math.Max(collectorLooks, GildebloonLook.CollectorLooks);
-            if (!shotCollector && GildebloonLook.CollectorLooks > 0 && !string.IsNullOrEmpty(folder))
+            if (!shotCollector && GildebloonLook.CollectorLooks > 0 && TakesScreenshots)
             {
                 shotCollector = true;
-                yield return ScreenshotTour.Capture(folder, "gildebloon-collector");
+                yield return Screenshot("gildebloon-collector");
                 // and once it has come out of the boss and gone ahead
                 yield return new WaitForSecondsRealtime(1.5f);
-                yield return ScreenshotTour.Capture(folder, "gildebloon-collector-out");
+                yield return Screenshot("gildebloon-collector-out");
             }
-            if (!shotHurt && boss.health < boss.bloonModel.maxHealth * 0.3f && !string.IsNullOrEmpty(folder))
+            if (!shotHurt && boss.health < boss.bloonModel.maxHealth * 0.3f && TakesScreenshots)
             {
                 shotHurt = true;
-                yield return ScreenshotTour.Capture(folder, "gildebloon-elite-hurt");
+                yield return Screenshot("gildebloon-elite-hurt");
             }
             yield return null;
         }
@@ -712,8 +707,7 @@ public class GildebloonOverlayTest : GildebloonTest
                 other.Destroy();
             yield return null;
         }
-        var shots = System.Environment.GetEnvironmentVariable(ScreenshotTour.EnvironmentVariable);
-        if (!string.IsNullOrEmpty(shots)) yield return ScreenshotTour.Capture(shots, "gildebloon-collectors-sized");
+        yield return Screenshot("gildebloon-collectors-sized");
 
         var position = manager.CurrentBoss!.Position;
         CreateTowerAt(bridge, new Vector2(position.X + 22, position.Y + 22), Game.instance.model.GetTowerFromId("GlueGunner-300"), costOverride: 0);
@@ -749,8 +743,7 @@ public class GildebloonOverlayTest : GildebloonTest
         var rig = Overlay("BloonariusGlueDissolve")!.parent.parent;
         AssertEquals(rig.localScale, GildebloonLook.OverlayScale, "Bloonarius's rig shrunk onto Gildebloon");
         Assert(GildebloonLook.OverlaysOn >= 2, $"Effects on it: {GildebloonLook.OverlaysOn}");
-        var folder = System.Environment.GetEnvironmentVariable(ScreenshotTour.EnvironmentVariable);
-        if (!string.IsNullOrEmpty(folder)) yield return ScreenshotTour.Capture(folder, "gildebloon-overlays");
+        yield return Screenshot("gildebloon-overlays");
         yield return ToMainMenu();
     }
 }
@@ -1254,34 +1247,24 @@ public class GildebloonVaultRetryTest : GildebloonTest
         }
         Log($"saved with ${saved} in the Vault");
 
-        InGame.instance.SetHealth(1);
-        Il2CppAssets.Scripts.Unity.UI_New.GameOver.BossDefeatScreen? screen = null;
-        yield return LoseAndOpenDefeatScreen(found => screen = found);
-        saved = SavedVault();
+        yield return RetryLastRound(() => saved = SavedVault());
         Assert(saved > 0, "The round retried has cash in the Vault");
-        screen!.retryButton.onClick.Invoke();
-        yield return WaitForEachFrame(() => !GildebloonBrain.Active, "The match loading again", 30);
         yield return WaitForEachFrame(() => GildebloonBrain.Active, "Gildebloon coming back", 30);
         AssertEquals(GildebloonBrain.Stolen, saved, "The Vault after Retry Last Round");
         Assert(GildebloonBrain.TotalStolen >= saved, "What was stolen in the match is kept too");
 
         yield return ToMainMenu();
-        var game = AssertNotNull(CustomBossRetries.Store.TryLoad(), "The game to continue")!;
         saved = SavedVault();
         Assert(saved > 0, "The round continued has cash in the Vault");
-        CustomBossState.Clear();
-        BossGameLauncher.Continue(game);
+        yield return ContinueSavedGame();
         yield return WaitForEachFrame(() => GildebloonBrain.Active, "Gildebloon in the continued game", 60);
         AssertEquals(GildebloonBrain.Stolen, saved, "The Vault of the continued game");
         yield return ToMainMenu();
     }
 
     /// <summary>What the Vault held in the last saved round, or 0 when that round has none</summary>
-    private static double SavedVault()
-    {
-        var states = CustomBossRetries.Store.TryLoad()?.Latest.Snapshot.BossStates;
-        return states != null && states.TryGetValue(BossList.Name(Gildebloon.Boss), out var state)
+    private static double SavedVault() =>
+        SavedBossState(BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>()) is { } state
             ? double.Parse(state.Split('|')[2], System.Globalization.CultureInfo.InvariantCulture)
             : 0;
-    }
 }
