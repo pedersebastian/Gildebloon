@@ -127,7 +127,8 @@ public static class Gildebloon
 
     /// <summary>
     /// Adds the models to <paramref name="gameModel"/> if Gildebloon is switched on in the code and they aren't there
-    /// yet. Safe to call again.
+    /// yet. Only adds models: the towers change in <see cref="ChangeMatch"/>, in a match with Gildebloon (#11). Safe to
+    /// call again.
     /// </summary>
     /// <returns>How many models were added</returns>
     public static int Register(GameModel gameModel)
@@ -155,10 +156,27 @@ public static class Gildebloon
             }
         }
 
-        AddTarnish(gameModel);
-        AddCashResistance(gameModel);
         return added;
     }
+
+    /// <summary>
+    /// The towers of a match that has Gildebloon in it: Tarnish for the acid towers and the guard against the towers that
+    /// make cash. Only the match's own model, never the game's (#11). Safe to call again.
+    /// </summary>
+    public static void ChangeMatch(GameModel gameModel)
+    {
+        AddTarnish(gameModel);
+        AddCashResistance(gameModel);
+    }
+
+    /// <summary>Whether a tower model's attacks have Tarnish (<see cref="ChangeMatch"/>), for tests</summary>
+    public static bool HasTarnish(Il2CppAssets.Scripts.Models.Towers.TowerModel tower) =>
+        tower.GetDescendants<Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModifierForTagModel>().ToList()
+            .Any(modifier => modifier.name.EndsWith(Tarnish));
+
+    /// <summary>Whether a tower model has the guard against cash (<see cref="ChangeMatch"/>), for tests</summary>
+    public static bool HasCashGuard(Il2CppAssets.Scripts.Models.Towers.TowerModel tower) =>
+        tower.GetDescendants<Model>().ToList().Any(model => model.name.EndsWith(CashResistance));
 
     private static int Add(GameModel gameModel, BloonModel model) => Api.ModCustomBoss.AddModel(gameModel, model);
 
