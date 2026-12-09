@@ -124,5 +124,9 @@ public sealed class GildebloonBoss : ModCustomBoss
         return true;
     }
 
+    // Only its models: the game's own model and every custom match get them, with Gildebloon or without
     public override int AddToGameModel(GameModel gameModel) => Gildebloon.Register(gameModel);
+
+    // Tarnish and the guard against cash change the towers of a match with Gildebloon in it, and of no other (#11)
+    public override void ChangeMatchModel(BossModelContext context) => Gildebloon.ChangeMatch(context.GameModel);
 }

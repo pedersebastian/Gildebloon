@@ -40,7 +40,9 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
 - `Config/Gildebloon.cs` makes the models: `Gildebloon1..5` and `GildebloonElite1..5` from Bloonarius's models
   (Bloonarius's spew, spawns and bleed taken out), and the Tax Collectors `GildebloonCollector` (a gold MOAB) and
   `GildebloonCollectorElite` (a gold BFB). They are added to the game's model at the main menu, and to each custom
-  match's model, only while `Experimental.Gildebloon` is on.
+  match's model, only while `Experimental.Gildebloon` is on. The towers (Tarnish and the guard against cash, below)
+  change only in the model of a match that has Gildebloon in it, through the boss API's `ChangeMatchModel` (#11): the
+  game's own model and other matches keep their towers as they are.
 - From the game: the skull trigger (Repossession: 3 s invulnerable with Blastapopoulos's own invulnerability actions,
   Tax Collectors sent). The game's `DamageTakenTriggerModel` + `DashForwardsActionModel` (for Skittish) and
   `IncreaseDamageFromTypeModel` (for Tarnish) did nothing on it when tried in the game, so those are the mod's own:

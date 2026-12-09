@@ -11,3 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Gildebloon, a golden vault boss for Custom Boss Challenge, as a mod of its own.
 - After a free retry or in a continued game, its Vault holds what it held in the round you go back to (#4).
+
+### Fixed
+
+- Tarnish and the guard against cash towers change the towers only in matches with Gildebloon, not in every game (#11).

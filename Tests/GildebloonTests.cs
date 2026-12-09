@@ -159,6 +159,10 @@ public class GildebloonModelTest : GildebloonTest
         Assert(Persistence.SetupCode.Encode(mixed, dcm).StartsWith(Persistence.SetupCode.Version8Prefix), "A tier with it is version 8 too");
         Assert(!Persistence.SetupCode.Encode(new BossOptions {Tiers = 1, TierBosses = ",Gildebloon"}, dcm)
             .StartsWith(Persistence.SetupCode.Version8Prefix), "A tier that isn't played doesn't count");
+
+        // Its models are added, the game's towers stay as they are (#11)
+        Assert(!Gildebloon.HasTarnish(game.GetTowerFromId("Alchemist")), "The game's Alchemist has no Tarnish");
+        Assert(!Gildebloon.HasCashGuard(game.GetTowerFromId("MonkeyVillage-003")), "The game's Monkey Town has no guard");
         yield break;
     }
 
@@ -214,6 +218,10 @@ public class GildebloonNormalChallengeTest : BossModTest
             AssertEquals(manager.CurrentBoss?.bloonModel.id, "Bloonarius1", "A normal Boss Challenge's boss");
             // Gildebloon's glow sits on the camera, which stays from match to match: it must not come along
             Assert(GildebloonMapOoze.Shown == null, "No Gildebloon glow round a normal Boss Challenge's map");
+            // nor its changes to the towers (#11)
+            var match = InGame.instance.GetGameModel();
+            Assert(!Gildebloon.HasTarnish(match.GetTowerFromId("Alchemist")), "No Tarnish in a match without Gildebloon");
+            Assert(!Gildebloon.HasCashGuard(match.GetTowerFromId("MonkeyVillage-003")), "No guard in a match without Gildebloon");
             yield return ToMainMenu();
     }
 }
@@ -256,8 +264,8 @@ public class GildebloonBrainTest : GildebloonTest
 
         // Repossession: a Banana Farm next to it is seized at its first skull
         var position = boss.Position;
-        CreateTowerAt(bridge, new Vector2(position.X + 25, position.Y + 30), Game.instance.model.GetTowerFromId("BananaFarm"), costOverride: 0);
-        CreateTowerAt(bridge, new Vector2(position.X - 20, position.Y - 35), Game.instance.model.GetTowerFromId("DartMonkey"), costOverride: 0);
+        CreateTowerAt(bridge, new Vector2(position.X + 25, position.Y + 30), InGame.instance.GetGameModel().GetTowerFromId("BananaFarm"), costOverride: 0);
+        CreateTowerAt(bridge, new Vector2(position.X - 20, position.Y - 35), InGame.instance.GetGameModel().GetTowerFromId("DartMonkey"), costOverride: 0);
         yield return WaitFor(() => bridge.Simulation.towerManager.GetTowersByBaseId(GildebloonBrain.FarmBaseId).ToList().Count > 0, "The farm");
         var farm = bridge.Simulation.towerManager.GetTowersByBaseId(GildebloonBrain.FarmBaseId).ToList()[0];
         var beforeSkull = GildebloonBrain.Stolen;
@@ -665,7 +673,9 @@ public class GildebloonTarnishTest : GildebloonTest
         yield return WaitFor(() => manager.CurrentBoss != null, "Gildebloon arriving", 90);
         var before = GildebloonLook.TarnishHits;
         var position = manager.CurrentBoss!.Position;
-        CreateTowerAt(bridge, new Vector2(position.X + 20, position.Y + 25), Game.instance.model.GetTowerFromId("Alchemist"), costOverride: 0);
+        // Tarnish is the match's, not the game's (#11)
+        Assert(Gildebloon.HasTarnish(InGame.instance.GetGameModel().GetTowerFromId("Alchemist")), "The match's Alchemist has Tarnish");
+        CreateTowerAt(bridge, new Vector2(position.X + 20, position.Y + 25), InGame.instance.GetGameModel().GetTowerFromId("Alchemist"), costOverride: 0);
         yield return WaitFor(() => GildebloonLook.TarnishHits > before, "An Alchemist's hit tarnishing it", 40);
         Log($"tarnished {GildebloonLook.TarnishHits - before} times, last animation {GildebloonLook.LastAnimation}");
         yield return ToMainMenu();
@@ -710,10 +720,10 @@ public class GildebloonOverlayTest : GildebloonTest
         yield return Screenshot("gildebloon-collectors-sized");
 
         var position = manager.CurrentBoss!.Position;
-        CreateTowerAt(bridge, new Vector2(position.X + 22, position.Y + 22), Game.instance.model.GetTowerFromId("GlueGunner-300"), costOverride: 0);
-        CreateTowerAt(bridge, new Vector2(position.X - 22, position.Y + 22), Game.instance.model.GetTowerFromId("NinjaMonkey-004"), costOverride: 0);
-        CreateTowerAt(bridge, new Vector2(position.X, position.Y - 28), Game.instance.model.GetTowerFromId("WizardMonkey-030"), costOverride: 0);
-        CreateTowerAt(bridge, new Vector2(position.X + 30, position.Y - 10), Game.instance.model.GetTowerFromId("DartlingGunner-200"), costOverride: 0);
+        CreateTowerAt(bridge, new Vector2(position.X + 22, position.Y + 22), InGame.instance.GetGameModel().GetTowerFromId("GlueGunner-300"), costOverride: 0);
+        CreateTowerAt(bridge, new Vector2(position.X - 22, position.Y + 22), InGame.instance.GetGameModel().GetTowerFromId("NinjaMonkey-004"), costOverride: 0);
+        CreateTowerAt(bridge, new Vector2(position.X, position.Y - 28), InGame.instance.GetGameModel().GetTowerFromId("WizardMonkey-030"), costOverride: 0);
+        CreateTowerAt(bridge, new Vector2(position.X + 30, position.Y - 10), InGame.instance.GetGameModel().GetTowerFromId("DartlingGunner-200"), costOverride: 0);
 
         Transform? Overlay(string name)
         {
@@ -770,7 +780,7 @@ public class GildebloonNoStallTest : GildebloonTest
         yield return WaitFor(() => manager.CurrentBoss != null, "Gildebloon arriving", 90);
         var boss = manager.CurrentBoss!;
         var position = boss.Position;
-        CreateTowerAt(bridge, new Vector2(position.X + 20, position.Y + 20), Game.instance.model.GetTowerFromId("DartMonkey"), costOverride: 0);
+        CreateTowerAt(bridge, new Vector2(position.X + 20, position.Y + 20), InGame.instance.GetGameModel().GetTowerFromId("DartMonkey"), costOverride: 0);
 
         // Three Tolls of 2 % of a million go by, and still every hit takes health
         var start = boss.health;
@@ -944,7 +954,7 @@ public class GildebloonCoatsTest : GildebloonTest
 
             AssertEquals(GildebloonLook.CoatsShown.Count, 0, "No coat without an effect on it");
             var position = manager.CurrentBoss!.Position;
-            CreateTowerAt(bridge, new Vector2(position.X + 22, position.Y + 22), Game.instance.model.GetTowerFromId(tower), costOverride: 0);
+            CreateTowerAt(bridge, new Vector2(position.X + 22, position.Y + 22), InGame.instance.GetGameModel().GetTowerFromId(tower), costOverride: 0);
             var seen = new System.Collections.Generic.HashSet<string>();
             for (var waited = 0f; waited < 25 && !(Overlay(overlay)?.gameObject.activeInHierarchy == true && GildebloonLook.CoatsShown.Contains(coat));
                  waited += Time.unscaledDeltaTime)
@@ -1042,6 +1052,12 @@ public class GildebloonCashGuardTest : GildebloonTest
         yield return UntilBossArrives();
         var position = manager.CurrentBoss!.Position;
 
+        // the guard is the match's, not the game's (#11)
+        game = InGame.instance.GetGameModel();
+        Assert(Gildebloon.HasCashGuard(game.GetTowerFromId("SniperMonkey-040")), "The match's Supply Drop has the guard");
+        Assert(Gildebloon.HasCashGuard(game.GetTowerFromId("MonkeyVillage-003")), "The match's Monkey Town has the guard");
+        Assert(!Gildebloon.HasCashGuard(Game.instance.model.GetTowerFromId("MonkeyVillage-003")), "The game's Monkey Town has no guard");
+
         // a Sniper far from the Monkey Town, and one beside it
         CreateTowerAt(bridge, new Vector2(position.X + 30, position.Y - 10), game.GetTowerFromId("SniperMonkey-200"), costOverride: 0);
         CreateTowerAt(bridge, new Vector2(position.X - 22, position.Y + 22), game.GetTowerFromId("MonkeyVillage-003"), costOverride: 0);
@@ -1131,7 +1147,7 @@ public class GildebloonCostTest : GildebloonTest
         yield return UntilBossArrives($"Elite {bossType} arriving");
         var boss = manager.CurrentBoss!;
         var position = boss.Position;
-        var model = Game.instance.model;
+        var model = InGame.instance.GetGameModel();
         CreateTowerAt(bridge, new Vector2(position.X + 22, position.Y + 22), model.GetTowerFromId("GlueGunner-300"), costOverride: 0);
         CreateTowerAt(bridge, new Vector2(position.X - 22, position.Y + 22), model.GetTowerFromId("NinjaMonkey-004"), costOverride: 0);
         CreateTowerAt(bridge, new Vector2(position.X, position.Y - 28), model.GetTowerFromId("WizardMonkey-030"), costOverride: 0);
