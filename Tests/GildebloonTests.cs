@@ -197,6 +197,10 @@ public class GildebloonMixedTest : GildebloonTest
         var options = new BossOptions {Tiers = 3, SpawnRounds = "40,42,44", TierBosses = "Lych,GildebloonElite,Bloonarius"};
         Assert(options.UsesModBoss, "The setup has Gildebloon");
         yield return LoadIntoGame(BossGameLauncher.BuildInGameData(WeakBossDcm(), options));
+        // Gildebloon is one tier of three: the match's towers get its changes all the same (#11)
+        var match = InGame.instance.GetGameModel();
+        Assert(Gildebloon.HasTarnish(match.GetTowerFromId("Alchemist")), "A match with Gildebloon as one tier has Tarnish");
+        Assert(Gildebloon.HasCashGuard(match.GetTowerFromId("MonkeyVillage-003")), "A match with Gildebloon as one tier has the guard");
         yield return PlayToVictory(options);
         yield return ToMainMenu();
     }
