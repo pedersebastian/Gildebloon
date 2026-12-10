@@ -251,6 +251,11 @@ public static class GildebloonLook
     /// <summary>The animation the boss's modelled body played last, for tests</summary>
     public static string? LastAnimation => Boss?.Body?.Player.LastPlayed;
 
+    /// <summary>The animation playing over the base loop now (null when none), and the base loop, for tests</summary>
+    public static string? CurrentAnimation => Boss?.Body?.Player.Current;
+
+    public static string? BaseAnimation => Boss?.Body?.Player.Base;
+
     /// <summary>The look on the Gildebloon alive, for tests</summary>
     public static GameObject? Look => Boss?.Look;
 
