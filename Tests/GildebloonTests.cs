@@ -415,8 +415,21 @@ public class GildebloonLookTest : GildebloonTest
                 foreach (var share in new[] {0.6f, 0.3f, 0.08f})
                 {
                     hurt.health = (int) (hurt.bloonModel.maxHealth * share);
-                    yield return new WaitForSecondsRealtime(1);
-                    yield return Screenshot($"gildebloon-tier{tier}-{GildebloonClipPlayer.BaseFor(share).ToLowerInvariant()}");
+                    var state = GildebloonClipPlayer.BaseFor(share);
+                    // past a skull it plays Repossession (and Elite more after it): shoot the state once they are
+                    // over and the body has blended back to it, or after 20 s with whatever plays then
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    var waited = Time.realtimeSinceStartup;
+                    var still = 0f;
+                    while (still < 0.5f && Time.realtimeSinceStartup - waited < 20)
+                    {
+                        still = GildebloonLook.CurrentAnimation == null ? still + Time.unscaledDeltaTime : 0;
+                        yield return null;
+                    }
+
+                    AssertEquals(GildebloonLook.BaseAnimation, state, $"Tier {tier} at {share:P0} health");
+                    Log($"tier {tier}: {state} shot with {GildebloonLook.CurrentAnimation ?? "nothing"} over it");
+                    yield return Screenshot($"gildebloon-tier{tier}-{state.ToLowerInvariant()}");
                 }
 
                 hurt.health = hurt.bloonModel.maxHealth;
