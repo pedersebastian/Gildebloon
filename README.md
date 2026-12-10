@@ -7,6 +7,11 @@ A boss for [Custom Boss Challenge](https://github.com/pedersebastian/CustomBossC
 cash, hides behind a shield made of it and pays it back when it is beaten. It needs Custom Boss Challenge, and shows up in
 its Boss Creator once both are installed. Not released yet.
 
+<p align="center">
+<img alt="Gildebloon" height="220" src="Images/Gildebloon.png">
+<img alt="Elite Gildebloon" height="220" src="Images/GildebloonElite.png">
+</p>
+
 [![Requires BTD6 Mod Helper](https://raw.githubusercontent.com/gurrenm3/BTD-Mod-Helper/master/banner.png)](https://github.com/gurrenm3/BTD-Mod-Helper#readme)
 
 ## How the boss fights
@@ -28,6 +33,8 @@ bonus if you beat it. The numbers below are its own, before any changes you make
 
 ### At each skull: Repossession!
 
+![Repossession: the gold shield, a locked Banana Farm and the ring that shows its reach](docs/repossession.jpg)
+
 Normal Gildebloon has 4 skulls (at 80, 60, 40 and 20% health), Elite has 7 (one for every 12.5% lost). No single hit
 takes it past a skull. At each one:
 
@@ -40,10 +47,14 @@ takes it past a skull. At each one:
 - It sends **Tax Collectors**, golden MOAB-class bloons. One that leaks costs no lives, but takes a share of your cash:
   MOAB 5%, BFB 8%, ZOMG 10%, fortified ZOMG 12%. While Gildebloon is alive, that cash goes into the Vault.
 
+![Elite Gildebloon sending a Tax Collector at a skull](docs/tax-collector.jpg)
+
 ### Beating it
 
 Beat it and it pays back what is in its Vault and a fifth more (in CHIMPS: only what it took). If it leaks, it keeps what it
 took.
+
+![Victory over Gildebloon](docs/victory.jpg)
 
 ### Tier by tier
 
