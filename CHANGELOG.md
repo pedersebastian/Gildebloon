@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After a free retry or in a continued game, its Vault holds what it held in the round you go back to (#4).
 - Pictures from the game in the README: Repossession, a Tax Collector and the victory screen, and both portraits.
 
+### Changed
+
+- Its damage states are easy to tell apart now: big dark dents, then cracks, a plaster and the door
+  hanging open, then grime, a black eye and a broken crown. Before, they hardly showed in the game (#24).
+
 ### Fixed
 
 - Tarnish and the guard against cash towers change the towers only in matches with Gildebloon, not in every game (#11).

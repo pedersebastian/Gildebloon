@@ -376,8 +376,9 @@ public class GildebloonBrainTest : GildebloonTest
 }
 
 /// <summary>
-/// Gildebloon's own model from Bundles/gildebloon.bundle takes the place of its Bloonarius body, normal and Elite,
-/// and its portraits come from Images/ (#25). With CBC_SCREENSHOTS set it takes a screenshot of each.
+/// Gildebloon's own model from Bundles/gildebloon-body.gba.gz takes the place of its Bloonarius body, normal and Elite,
+/// and its portraits come from Images/ (#25). With CBC_SCREENSHOTS set it takes a screenshot of each, and of each
+/// damage state at a set health (#24).
 /// </summary>
 [FullSuiteOnly("hurts each tier's look down to no health")]
 public class GildebloonLookTest : GildebloonTest
@@ -408,6 +409,18 @@ public class GildebloonLookTest : GildebloonTest
                 // again once Spawn has played (3.5 s) and its eyes are open, going along the track
                 yield return new WaitForSecondsRealtime(2.5f);
                 yield return Screenshot($"gildebloon-tier{tier}-awake");
+
+                // each damage state, at a set health, before anything can kill it (#24); then back to full health
+                var hurt = manager.CurrentBoss!;
+                foreach (var share in new[] {0.6f, 0.3f, 0.08f})
+                {
+                    hurt.health = (int) (hurt.bloonModel.maxHealth * share);
+                    yield return new WaitForSecondsRealtime(1);
+                    yield return Screenshot($"gildebloon-tier{tier}-{GildebloonClipPlayer.BaseFor(share).ToLowerInvariant()}");
+                }
+
+                hurt.health = hurt.bloonModel.maxHealth;
+                yield return new WaitForSecondsRealtime(0.5f);
             }
 
             // Hurt, the game swaps the body's parts (Elite's damage states); the Bloonarius body may show for a moment
@@ -428,7 +441,7 @@ public class GildebloonLookTest : GildebloonTest
                 Log($"tier {tier}: hurt to {boss.health}, body shown again {GildebloonLook.BodyShownAgain} times, at most {longest} frames");
                 Assert(longest <= 1, $"The Bloonarius body showed for {longest} frames in a row");
             }
-            yield return Screenshot($"gildebloon-tier{tier}-hurt");
+
             manager.CurrentBoss?.Destroy();
             yield return new WaitForSecondsRealtime(1);
         }

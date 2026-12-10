@@ -30,9 +30,9 @@ ANIMS = [
     ("Skittish", 265, 288, "lost 10 % within a second: winds up and dashes ahead"),
     ("VaultBreak", 289, 336, "its Vault (shield of cash) shimmers and shatters"),
     ("Death", 337, 432, "wobbles, door flies off, bags burst, it deflates and pays out in a shower of coins"),
-    ("Damaged66", 433, 480, "below 66 % health: dents in the hull, a wince now and then (loops)"),
-    ("Damaged33", 481, 528, "below 33 %: cracks, the door rattling ajar, sweat (loops)"),
-    ("Damaged10", 529, 576, "below 10 %: coins trickle out of the cracks, it sags and trembles (loops)"),
+    ("Damaged66", 433, 480, "below 66 % health: big dents, rivets popped, a wince now and then (loops)"),
+    ("Damaged33", 481, 528, "below 33 %: cracks, a plaster, the door hanging ajar and rattling, sweat (loops)"),
+    ("Damaged10", 529, 576, "below 10 %: grime, a black eye, the door wide open, coins trickle out, it sags (loops)"),
     ("Dispatch", 577, 624, "sends a Tax Collector: the door opens and a gold MOAB pops out onto the track ahead"),
     ("Escape", 625, 696, "leaks (it beats you): grins, stuffs coins into its bags and dives out"),
     ("TarnishHit", 697, 724, "hit by an Alchemist or Glue Gunner: tarnish blotches flash on the gold, a wince"),
@@ -416,7 +416,7 @@ shell.data.materials.append(VAULT)
 shell.visible_shadow = False
 
 # ---- parts for the damage states, Tarnish, Elite, Dispatch and the idle polish; each group hidden by scale 0
-DENT = toon("Gilde_Dent", "#a8620a", "#d98d12", None)
+DENT = toon("Gilde_Dent", "#7a4206", "#a8620a", None)  # darker than the gold, to show
 TARNISH = toon("Gilde_Tarnish", "#4f6b47", "#7d9a6f", None)
 SWEAT = toon("Gilde_Sweat", "#6fa6d6", "#cdeaff", "#ffffff", cuts=(0.3, 0.8))
 RED = toon("Gilde_EliteRed", "#7a0c0c", "#d42a2a", "#ff8a7a")
@@ -448,22 +448,52 @@ def crack(name, parent, pts):
         x = (d - n * d.dot(n)).normalized()
         y = n.cross(x)
         m = Matrix((x, y, n)).transposed()
-        seg = obj(f"{name}_{k}", box("Gilde_CrackSeg", (d.length + 0.04, 0.06, 0.016), SLOT), g,
+        seg = obj(f"{name}_{k}", box("Gilde_CrackSeg", (d.length + 0.05, 0.11, 0.016), SLOT), g,
                   loc=(a + b) / 2 + n * 0.008)
         seg.rotation_euler = m.to_euler()
     return g
 
 
+# Each damage state adds to the one before, and must read at the game's size in a still frame (#24): big dark dents,
+# then thick cracks, a plaster and the door hanging open, then grime over the gold and a black eye.
 dents = empty("Dents", hull)
-dent_me = ellipsoid("Gilde_DentMesh", (0.16, 0.11, 0.012), DENT, 16, 6)
-for i, (x, y, sp) in enumerate(((-0.55, -0.62, 0.4), (0.5, -0.5, -0.3), (0.62, 0.35, 1.1), (-0.3, 0.75, 0.2))):
+dent_me = ellipsoid("Gilde_DentMesh", (0.25, 0.17, 0.014), DENT, 20, 8)
+for i, (x, y, sp) in enumerate(((-0.75, -0.3, 0.4), (0.78, -0.22, -0.3), (0.68, 0.48, 1.1), (-0.22, 0.86, 0.2),
+                                (0.3, 0.9, -0.5))):
     decal(f"Dent{i}", dent_me, dents, x, y, sp)
 cracks = empty("Cracks", hull)
 CRACKS = [[(-0.72, -0.3), (-0.58, -0.42), (-0.64, -0.58), (-0.48, -0.7), (-0.52, -0.86)],
           [(0.36, -0.6), (0.52, -0.5), (0.46, -0.34), (0.64, -0.24), (0.6, -0.08)],
-          [(-0.3, 0.55), (-0.1, 0.64), (-0.18, 0.82), (0.02, 0.9)]]
+          [(-0.3, 0.55), (-0.1, 0.64), (-0.18, 0.82), (0.02, 0.9)],
+          [(-0.92, 0.05), (-0.74, 0.18), (-0.8, 0.36), (-0.6, 0.48)],
+          [(0.9, 0.1), (0.7, 0.2), (0.76, 0.34), (0.56, 0.44)]]
 for i, pts in enumerate(CRACKS):
     crack(f"Crack{i}", cracks, pts)
+# a sticking plaster, crossed, over a crack on its left
+PLASTER = toon("Gilde_Plaster", "#c29a6c", "#f1d3a8", "#fff0da")
+plaster = empty("Plaster", hull)
+strip_me = box("Gilde_PlasterStrip", (0.5, 0.14, 0.02), PLASTER)
+pad_me = box("Gilde_PlasterPad", (0.15, 0.15, 0.03), toon("Gilde_PlasterPad", "#c9b9a6", "#fbf4ea", None))
+for k, sp in enumerate((0.75, -0.75)):
+    decal(f"PlasterStrip{k}", strip_me, plaster, -0.62, 0.3, sp, lift=0.012 + 0.004 * k)
+pad = decal("PlasterPad", pad_me, plaster, -0.62, 0.3, 0.0, lift=0.024)
+# dirt dulling the gold: big dark blotches all over
+GRIME = toon("Gilde_Grime", "#3d3a33", "#66604f", None)  # soot grey, apart from the dents
+grime = empty("Grime", hull)
+grime_me = ellipsoid("Gilde_GrimeMesh", (0.3, 0.2, 0.014), GRIME, 20, 8)
+for i, (x, y, sp) in enumerate(((-0.45, -0.1, 0.3), (0.45, 0.1, -0.6), (0.0, 0.78, 0.0), (-0.82, 0.55, 1.0),
+                                (0.85, -0.5, 0.9), (-0.25, -0.55, -0.2), (0.6, 0.75, 0.5))):
+    decal(f"Grime{i}", grime_me, grime, x, y, sp, lift=0.002)
+# the dark inside of the vault, under the door: hidden by the closed door, seen when it hangs open
+obj("DoorHole", disc("Gilde_DoorHole", 0.47, 0.008, SLOT), hull, loc=(0, 0, TOP + 0.07))  # over the seam
+# a black eye round its left eye, behind it
+black_eye = obj("BlackEye", ellipsoid("Gilde_BlackEye", (0.29, 0.03, 0.33),
+                                       toon("Gilde_Bruise", "#3c1d4a", "#6a3a80", None), 24, 8),
+                eyes, loc=(-0.34, 0.03, 0.01), rot=(0, 0, 0.12), line=0.012)
+# a tear in the right bag, coins showing through
+bag_tear = obj("BagTear", ellipsoid("Gilde_BagTear", (0.17, 0.03, 0.12), SLOT, 16, 6), bpy.data.objects["BagRight"],
+               loc=(0.12, -0.37, -0.2), rot=(0.35, 0, 0.5), line=0.012)
+obj("BagTearCoin", coin, bag_tear, loc=(0.0, -0.03, -0.02), rot=(math.pi / 2, 0, 0.3), scale=0.6, line=0.006)
 sweat = obj("SweatDrop", ellipsoid("Gilde_SweatMesh", (0.07, 0.05, 0.1), SWEAT, 12, 8), hull,
             loc=(0.62, -0.78, 0.5), line=0.01)
 tarnish = empty("Tarnish", hull)
@@ -812,6 +842,12 @@ def show(o, f, visible):
     o.keyframe_insert("hide_viewport", frame=f)
 
 
+# what the damage states knock about, as each is at rest
+SPIKE_ROT = {i: bpy.data.objects[f"EliteSpike{i}"].rotation_euler.copy() for i in range(5)}
+POPPED_RIVETS = ("Rivet2", "Rivet6", "RivetLow11", "Rivet16")
+LOST_RING_COINS = ("RingCoin1", "RingCoin4", "RingCoin6")
+
+
 def rest(f):
     """Every animation starts from the same pose, so each can be played on its own"""
     key(root, f, (0, 0, HOVER), (0, 0, 0), 1)
@@ -827,8 +863,14 @@ def rest(f):
     key(mouth, f, scale=1)
     key(door, f, (0, 0.5, TOP + 0.03), scale=1)
     key(proxy, f, scale=0)
-    for g in (dents, cracks, sweat, tarnish, elite_band, elite_spikes, bill):
+    for g in (dents, cracks, sweat, tarnish, elite_band, elite_spikes, bill, plaster, grime, black_eye, bag_tear):
         key(g, f, scale=0)
+    for name in POPPED_RIVETS:
+        key(bpy.data.objects[name], f, scale=1)
+    for name in LOST_RING_COINS:
+        key(bpy.data.objects[name], f, scale=1.15)
+    for i, r in SPIKE_ROT.items():
+        key(bpy.data.objects[f"EliteSpike{i}"], f, rot=r, scale=1)
     key(gloss, f, scale=1)
     for side, sx in (("Left", -1), ("Right", 1)):
         key(bpy.data.objects[f"Pupil{side}"], f, (-0.03 * sx, -0.07, -0.02))
@@ -1076,10 +1118,36 @@ def hull_point(x, y, lift=0.0):
     return Vector((0, 0, HOVER)) + pt + n * lift
 
 
-# Damaged66: dents, a wince now and then; loops like Idle
+def bent_spike(i, f, angle, scale=1.0):
+    """One of Elite's spikes knocked crooked (or off, at scale 0)"""
+    r = SPIKE_ROT[i].copy()
+    r.rotate_axis("X", angle)
+    key(bpy.data.objects[f"EliteSpike{i}"], f, rot=r, scale=scale)
+
+
+def damage_look(f, step):
+    """What stays on it in a damage state, from frame f: each step adds to the one before"""
+    key(dents, f, scale=1)
+    for name in POPPED_RIVETS[:2 * step]:
+        key(bpy.data.objects[name], f, scale=0)
+    if step >= 2:
+        for g in (cracks, plaster, bag_tear):
+            key(g, f, scale=1)
+        key(gloss, f, scale=0)  # battered gold doesn't shine
+        bent_spike(1, f, 0.55)
+    if step >= 3:
+        for g in (grime, black_eye):
+            key(g, f, scale=1)
+        for name in LOST_RING_COINS:
+            key(bpy.data.objects[name], f, scale=0)
+        bent_spike(3, f, -0.7)
+        bent_spike(4, f, 0, scale=0)
+
+
+# Damaged66: big dents, two rivets popped, a wince now and then; loops like Idle
 f0, f1 = 433, 480
 bob(f0, f1)
-key(dents, f0, scale=1)
+damage_look(f0, 1)
 eyes_to(f0, 0.9)
 eyes_to(455, 0.9)
 eyes_to(458, 0.35, 0.85)  # a wince
@@ -1088,33 +1156,35 @@ key(hull, 458, scale=(1.05, 1.05, 0.93))
 key(hull, 464, scale=1)
 eyes_to(464, 0.9)
 
-# Damaged33: cracks, the door rattling ajar, sweat running down; it hangs lower
+# Damaged33: cracks, a plaster, a torn bag, a spike bent, no shine; the door hangs ajar on the dark inside and rattles;
+# sweat running down; it hangs lower
 f0, f1 = 481, 528
 bob(f0, f1, 0.05, HOVER - 0.1, 0.05)
-for g in (dents, cracks, sweat):
-    key(g, f0, scale=1)
+damage_look(f0, 2)
+key(sweat, f0, scale=1)
 eyes_to(f0, 0.75, 0.9)
 for side, sx in (("Left", -1), ("Right", 1)):
     key(bpy.data.objects[f"Pupil{side}"], f0, (0.0 * sx, -0.07, -0.05))  # looking worried, down
 for f in range(f0, f1 + 1, 4):
-    key(door, f, rot=(math.radians(-10 - 6 * ((f // 4) % 2)), 0, 0))
+    key(door, f, rot=(math.radians(-30 - 7 * ((f // 4) % 2)), 0, 0))
 key(sweat, f0, (0.62, -0.78, 0.5))
 key(sweat, f0 + 28, (0.68, -0.86, 0.22))
 key(sweat, f0 + 30, (0.62, -0.78, 0.5), scale=0)
 key(sweat, f0 + 34, scale=1)
 key(sweat, f1, (0.66, -0.83, 0.33))
 
-# Damaged10: sags lower and trembles, coins trickle out of the cracks
+# Damaged10: grime dulls the gold, a black eye, coins gone from its ring, the crown broken, the door hanging wide open;
+# it sags lower and trembles, coins trickle out of the cracks
 f0, f1 = 529, 576
 bob(f0, f1, 0.03, HOVER - 0.2, 0.02)
 shake(hull, f0 + 1, f1, -0.025, every=2)
-for g in (dents, cracks, sweat):
-    key(g, f0, scale=1)
+damage_look(f0, 3)
+key(sweat, f0, scale=1)
 for side in ("Left", "Right"):
     key(bpy.data.objects[f"Bag{side}"], f0, scale=0.65)  # the bags empty with its health (as in the game)
 eyes_to(f0, 0.6, 0.8)
 for f in range(f0, f1 + 1, 3):
-    key(door, f, rot=(math.radians(-22 - 8 * ((f // 3) % 2)), 0, 0))
+    key(door, f, rot=(math.radians(-62 - 5 * ((f // 3) % 2)), 0, 0))
 key(sweat, f0, (0.62, -0.78, 0.5))
 key(sweat, f0 + 20, (0.68, -0.86, 0.22))
 key(sweat, f0 + 22, (0.62, -0.78, 0.5), scale=0)
