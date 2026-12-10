@@ -15,3 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Tarnish and the guard against cash towers change the towers only in matches with Gildebloon, not in every game (#11).
+- Elite earns no Interest in CHIMPS, so the Payout there is only what Gildebloon took, as the docs said (#3).
+- The notes and code comments no longer mention an Experimental switch and setting the mod doesn't have (#1), and name
+  all four Tax Collectors, not two (#2).

@@ -4,8 +4,9 @@
 > `Config/` are now in `Boss/` (the round set in `RoundSets/`), and issue numbers are CBC's.
 
 Gildebloon is the mod's own boss: a golden vault that steals cash, hides behind a shield made of it and pays it back
-when it is beaten. It is hidden behind `Config.Experimental.Gildebloon` (off in released versions) and the Mod
-Settings option *Include Gildebloon* (shown only when the code switch is on).
+when it is beaten. Custom Boss Challenge finds it through the boss API (`GildebloonBoss`) and shows it in the Boss
+Creator. It has no switch or setting of its own: its models are in every game, and a match only spawns it when the
+setup asks for it.
 
 ## Spike findings (BTD6 57.4, 2026-11-18)
 
@@ -25,8 +26,6 @@ Measured with a throwaway in-game test.
   doesn't count against Least Cash.
 - **Shield at runtime.** `Bloon.AddArmourLayer(new BloonArmour {id, amount, original})` gives a live boss armour
   (`HasArmour`, `CurrentArmourAmount`, `CurrentArmourProportion`). This is the Vault.
-- **Mod Settings.** `ModSettingCategory.modifyCategory` and `ModSetting.modifyOption` are `Action`s on the created
-  UI component, so the category and option can hide themselves while the code switch is off.
 
 ## Why not a new BossType
 
@@ -37,12 +36,14 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
 
 ## How it is built
 
-- `Config/Gildebloon.cs` makes the models: `Gildebloon1..5` and `GildebloonElite1..5` from Bloonarius's models
-  (Bloonarius's spew, spawns and bleed taken out), and the Tax Collectors `GildebloonCollector` (a gold MOAB) and
-  `GildebloonCollectorElite` (a gold BFB). They are added to the game's model at the main menu, and to each custom
-  match's model, only while `Experimental.Gildebloon` is on. The towers (Tarnish and the guard against cash, below)
-  change only in the model of a match that has Gildebloon in it, through the boss API's `ChangeMatchModel` (#11): the
-  game's own model and other matches keep their towers as they are.
+- `Boss/Gildebloon.cs` makes the models: `Gildebloon1..5` and `GildebloonElite1..5` from Bloonarius's models
+  (Bloonarius's spew, spawns and bleed taken out), and the four Tax Collectors, gold copies of a MOAB, BFB, ZOMG and
+  fortified ZOMG (`GildebloonCollector`, `GildebloonCollectorBfb`, `GildebloonCollectorZomg` and
+  `GildebloonCollectorZomgFortified`; which one a tier sends is under *Tax Collectors by tier* below). They are added
+  to the game's model at the main menu, and to each custom match's model, with Gildebloon in the match or not. The
+  towers (Tarnish and the guard against cash, below) change only in the model of a match that has Gildebloon in it,
+  through the boss API's `ChangeMatchModel` (#11): the game's own model and other matches keep their towers as they
+  are.
 - From the game: the skull trigger (Repossession: 3 s invulnerable with Blastapopoulos's own invulnerability actions,
   Tax Collectors sent). The game's `DamageTakenTriggerModel` + `DashForwardsActionModel` (for Skittish) and
   `IncreaseDamageFromTypeModel` (for Tarnish) did nothing on it when tried in the game, so those are the mod's own:
@@ -53,7 +54,8 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
 - **What it takes** is a share of the cash with no cap (2026-11-21; the old caps took $150 a theft at tier 1, 0.15 % of
   $100,000): a Toll every 6 s takes 2 % (Elite 4 %), a skull 10 % (Elite 15 %). The Vault's shield is at most half
   the boss's health (`ShieldCapShare`), so a player with a lot of cash can still beat it; the Payout pays back all it
-  took and a fifth more (`PayoutFactor` 1.2; half again was too much, 2026-11-22), in CHIMPS only what it took.
+  took and a fifth more (`PayoutFactor` 1.2; half again was too much, 2026-11-22), in CHIMPS only what it took. So in
+  CHIMPS Elite earns no Interest either: it would be cash from nothing (#3).
 - **Shield per dollar by tier** (2026-11-22). Its health grows faster from tier to tier than a player's cash (tier 1:
   12,000 health at about round 40 with some $20,000; tier 5: 1.9 million at about round 120 with some $650,000), so at
   one point a dollar the Vault was up to 40 % of its health at tier 1 and about 1 % at tier 5.
@@ -84,10 +86,11 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
   worth more) do half too: the Monkey Town gets a `DamageModifierSupportModel` with the same modifier, unique, so two
   Monkey Towns don't halve it twice. `GildebloonCashGuardTest`: a Sniper beside a Monkey Town did 57 % of what one
   away from it did.
-- `Config/GildebloonBrain.cs` runs each simulation frame (`BossBloonManager.Process`): Toll, Vault (an armour
-  layer `GildeVault`), Interest (Elite), seizing Banana Farms at a skull, Tax Collector leaks and the Payout.
-- `Patches/MixedBosses.cs` sets the game's boss type to "Gildebloon" before each of its tiers spawns, also when the
-  whole setup is Gildebloon; `bossData.bossBloon` gets Bloonarius (`BossList.Host`).
+- `Boss/GildebloonBrain.cs` runs each simulation frame (`BossBloonManager.Process`): Toll, Vault (an armour
+  layer `GildeVault`), Interest (Elite, not in CHIMPS), seizing Banana Farms at a skull, Tax Collector leaks and the
+  Payout.
+- Custom Boss Challenge's boss API sets the game's boss type to "Gildebloon" before each of its tiers spawns, also
+  when the whole setup is Gildebloon; `bossData.bossBloon` gets Bloonarius.
 - `Visuals/GildebloonHud.cs` shows the Vault under the boss panel, and what it takes and pays back at the player's own
   cash (top left): "-$700" under it and coins flying on the screen from the cash to Gildebloon (the Payout: "+$840"
   and a shower of coins back). Before (2026-11-22) only "-$700" next to the Vault showed it, far from the cash.
@@ -229,8 +232,8 @@ orthographic and looks down at 60 degrees; towers stand at y = 0, bosses fly at 
 
 ## Gold Rush, its own rounds
 
-With Boss Event Rounds on, a Gildebloon match plays Gildebloon's own 140 rounds, `Config/RoundSets/gildebloon.json`
-(`BossOptions.GildebloonRoundSet`), like Dreadbloon's full set; in CHIMPS the CHIMPS events' rounds, unless the setup
+With Boss Event Rounds on, a Gildebloon match plays Gildebloon's own 140 rounds, `RoundSets/gildebloon.json`
+(`GildebloonBoss.RoundSetJson`), like Dreadbloon's full set; in CHIMPS the CHIMPS events' rounds, unless the setup
 picks the boss's own. The game can't merge a set it doesn't have, so `BossEventRounds` swaps the rounds in like the
 CHIMPS sets, and past round 140 freeplay goes on as usual.
 
