@@ -24,12 +24,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Clone Repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           path: Gildebloon
 
       - name: Clone Custom Boss Challenge
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: pedersebastian/CustomBossChallenge
           ref: master
