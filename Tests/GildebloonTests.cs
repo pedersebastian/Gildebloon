@@ -1206,9 +1206,11 @@ public class GildebloonCostTest : GildebloonTest
 /// <summary>In CHIMPS it pays back what is in its Vault and no more, which it learns from the tick's context</summary>
 public class GildebloonChimpsPayoutTest : GildebloonTest
 {
+    protected virtual bool Elite => false;
+
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
+        var options = new BossOptions {Boss = Gildebloon.Boss, Elite = Elite, Tiers = 1, SpawnRounds = "40"};
         var dcm = WeakBossDcm();
         dcm.mode = BossOptions.ChimpsMode;
         dcm.startRules.cash = 20000;
@@ -1220,6 +1222,24 @@ public class GildebloonChimpsPayoutTest : GildebloonTest
         bridge.StartRound();
         yield return WaitFor(() => manager.CurrentBoss != null, "Gildebloon arriving", 90);
         yield return WaitFor(() => GildebloonBrain.Stolen > 0, "A theft", 30);
+        if (Elite)
+        {
+            // Long enough without a hit for Interest, which CHIMPS must not add (#3)
+            var interest = 0.0;
+            void Added(double amount) => interest += amount;
+            GildebloonBrain.InterestAdded += Added;
+            try
+            {
+                var quiet = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - quiet < 5) yield return null;
+            }
+            finally
+            {
+                GildebloonBrain.InterestAdded -= Added;
+            }
+            AssertEquals(interest, 0.0, "No Interest in CHIMPS");
+            AssertEquals(GildebloonBrain.Stolen, GildebloonBrain.TotalStolen, "The Vault holds only what it took");
+        }
         PlaceStrongTower(InGame.instance.GetGameModel().GetTowerFromId("DartMonkey"));
         var start = Time.realtimeSinceStartup;
         while (!bridge.Simulation.gameWon)
@@ -1234,6 +1254,12 @@ public class GildebloonChimpsPayoutTest : GildebloonTest
         Assert(GildebloonBrain.LastPayout <= GildebloonBrain.TotalStolen, "No extra on top in CHIMPS");
         yield return ToMainMenu();
     }
+}
+
+/// <summary>Elite in CHIMPS (#3): no Interest, so the Payout is still only what it took</summary>
+public class GildebloonEliteChimpsPayoutTest : GildebloonChimpsPayoutTest
+{
+    protected override bool Elite => true;
 }
 
 /// <summary>

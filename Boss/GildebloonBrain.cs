@@ -15,12 +15,12 @@ namespace GildebloonMod;
 /// What Gildebloon does that the game's boss behaviours can't (#25), run once per simulation frame while it is alive:
 /// <list type="bullet">
 /// <item><b>Toll</b>: every few seconds it steals a share of the player's cash into its Vault.</item>
-/// <item><b>Interest</b> (Elite): the Vault grows while nothing hits it.</item>
+/// <item><b>Interest</b> (Elite, not in CHIMPS): the Vault grows while nothing hits it.</item>
 /// <item><b>Repossession</b>: at each skull it seizes a bigger share of the cash, which becomes a gold shield
 /// (armour) for a few seconds, while it moves at half speed; the towers near it stop attacking for a moment, and the
 /// Banana Farms near it stop making money for a while and can't be sold.</item>
 /// <item><b>Tax Collectors</b> that leak steal cash instead of lives.</item>
-/// <item><b>Payout</b>: when it is beaten the player gets what it stole back, with interest outside CHIMPS.</item>
+/// <item><b>Payout</b>: when it is beaten the player gets the Vault back, with a fifth more outside CHIMPS.</item>
 /// </list>
 /// Everything is timed in simulation frames, so fast forward plays out the same. Taking cash with the simulation's
 /// own RemoveCash doesn't count as cash spent for Least Cash.
@@ -269,7 +269,8 @@ public static class GildebloonBrain
             Steal(sim, boss, current, Cash(sim) * (current.Elite ? EliteTollShare : TollShare), 0);
         }
 
-        if (current.Elite && frame >= current.NextInterest)
+        // Not in CHIMPS, where the Payout is only what it took: Interest there would be cash from nothing (#3)
+        if (current.Elite && !context.IsChimps && frame >= current.NextInterest)
         {
             current.NextInterest = frame + FramesPerSecond;
             if (frame - current.LastHit >= InterestQuietSeconds * FramesPerSecond && current.Stolen > 0)

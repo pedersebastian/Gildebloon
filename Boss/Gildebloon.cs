@@ -11,11 +11,11 @@ namespace GildebloonMod;
 /// <summary>
 /// The models of the mod's own boss Gildebloon (#25): tiers 1-5, normal and Elite, made from Bloonarius's (a boss
 /// without a panel of its own) with Bloonarius's own actions taken out and Gildebloon's put in. Its cash stealing,
-/// Vault and payout are not in the models: Simulation.GildebloonBrain runs them.
+/// Vault and payout are not in the models: <see cref="GildebloonBrain"/> runs them.
 /// <br/>
-/// The models go into the game's model only while Gildebloon is switched on in the code
-/// (<see cref="Experimental.Gildebloon"/>), and the game only ever spawns one when a custom game asks for it by
-/// setting its boss type to "Gildebloon" (<see cref="Patches.MixedBosses"/>), so it can't show up in a real event.
+/// The models go into the game's model and every custom match's model, with Gildebloon in the match or not. The game
+/// only ever spawns one when a custom game asks for it by setting its boss type to "Gildebloon" (Custom Boss
+/// Challenge's boss API does that), so it can't show up in a real event.
 /// </summary>
 public static class Gildebloon
 {
@@ -126,9 +126,8 @@ public static class Gildebloon
     internal const string Dash = "GildeDash";
 
     /// <summary>
-    /// Adds the models to <paramref name="gameModel"/> if Gildebloon is switched on in the code and they aren't there
-    /// yet. Only adds models: the towers change in <see cref="ChangeMatch"/>, in a match with Gildebloon (#11). Safe to
-    /// call again.
+    /// Adds the models to <paramref name="gameModel"/> if they aren't there yet. Only adds models: the towers change in
+    /// <see cref="ChangeMatch"/>, in a match with Gildebloon (#11). Safe to call again.
     /// </summary>
     /// <returns>How many models were added</returns>
     public static int Register(GameModel gameModel)
@@ -275,14 +274,6 @@ public static class Gildebloon
     }
 
     /// <summary>
-    /// The Tax Collector: a MOAB (a BFB for Elite) that Gildebloon sends at each skull. When one leaks it steals cash
-    /// instead of lives (Simulation.GildebloonBrain).
-    /// </summary>
-    /// <summary>
-    /// Tarnish: every attack of the acid towers (<see cref="AcidTowers"/>), at every upgrade, does
-    /// <see cref="AcidDamage"/> times its damage to bloons with Gildebloon's tag. Safe to call again.
-    /// </summary>
-    /// <summary>
     /// Gildebloon guards its gold against the towers that make money (#25): towers that can make cash do this share of
     /// their damage to it, and so do towers in a Monkey Town's reach (a Monkey Village x-x-3 or more, whose pops are worth
     /// more). Only the upgrades that make cash count: a Sniper from x-4-x (Supply Drop), a Heli Pilot from x-4-x, an
@@ -343,6 +334,11 @@ public static class Gildebloon
         }
     }
 
+    /// <summary>
+    /// Tarnish: every attack of the acid towers (<see cref="AcidTowers"/>), at every upgrade, does
+    /// <see cref="AcidDamage"/> times its damage to bloons with Gildebloon's tag. Applied in <see cref="ChangeMatch"/>.
+    /// Safe to call again.
+    /// </summary>
     private static void AddTarnish(GameModel gameModel)
     {
         foreach (var tower in gameModel.towers)
@@ -359,6 +355,12 @@ public static class Gildebloon
         }
     }
 
+    /// <summary>
+    /// A Tax Collector's model: a gold copy of the game's bloon <paramref name="source"/> (a MOAB, BFB, ZOMG or fortified
+    /// ZOMG, <see cref="CollectorKinds"/>) that Gildebloon sends at a skull. When one leaks it takes cash instead of
+    /// lives (<see cref="GildebloonBrain"/>). A game without the fortified ZOMG gets the plain one; null if it has
+    /// neither.
+    /// </summary>
     private static BloonModel? CreateCollector(GameModel gameModel, string id, string source)
     {
         // a game without the fortified one gets the plain one

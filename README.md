@@ -23,8 +23,8 @@ bonus if you beat it. The numbers below are its own, before any changes you make
 - **Tarnish:** hits from the Alchemist and the Glue Gunner do 50% more damage to it. Damage over time gets no bonus.
 - **Guarding its gold:** upgrades that can make money (for example Supply Drop, Merchantman or Rubber to Gold) do only
   half damage to it, and so do towers in range of a Monkey Town.
-- **Interest (Elite only):** when nothing has hit it for 2 seconds, the cash in its Vault grows by 1% each second. This
-  gives it no shield, and is part of what you get back.
+- **Interest (Elite only, not in CHIMPS):** when nothing has hit it for 2 seconds, the cash in its Vault grows by 1%
+  each second. This gives it no shield, and is part of what you get back.
 
 ### At each skull: Repossession!
 
@@ -42,7 +42,7 @@ takes it past a skull. At each one:
 
 ### Beating it
 
-Beat it and it pays back what is in its Vault and a fifth more (in CHIMPS: no extra fifth). If it leaks, it keeps what it
+Beat it and it pays back what is in its Vault and a fifth more (in CHIMPS: only what it took). If it leaks, it keeps what it
 took.
 
 ### Tier by tier
