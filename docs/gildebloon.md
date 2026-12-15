@@ -67,8 +67,9 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
   only fill the Vault (the cash paid back), and a skull's Repossession turns the cash it seizes into shield: at most
   10 % of its health (Elite 15 %; `SkullShield`), lasting 8 s (Elite 10 s; `ShieldSeconds`) after the skull's
   invulnerability, then it goes (VaultBreak). While it is up Gildebloon moves at half speed (`ShieldedSpeed`; the
-  brain cuts back what it moved each frame, since bosses ignore slows), and a gold bar under the Vault empties as the
-  towers hit it and blinks in its last two seconds. So it always gets on between skulls, and the shield is a short
+  brain cuts back what it moved each frame, since bosses ignore slows), and a gold bar under the skulls empties as the
+  towers hit it and blinks in its last two seconds. The bar is a copy of the one the game shows there for Diamondback's
+  tail, with the Vault's coin for its icon, so it stays with the boss panel while a tower is selected (#27). So it always gets on between skulls, and the shield is a short
   race you can see.
 - **Tax Collectors by tier** (2026-11-22; a MOAB was no threat from tier 3 on): MOAB at tiers 1-2, BFB at 3-4, ZOMG at
   5; Elite one step up and fortified from tier 4 (`Gildebloon.CollectorFor`). A bigger one takes more when it leaks:

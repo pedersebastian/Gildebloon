@@ -299,6 +299,17 @@ public class GildebloonBrainTest : GildebloonTest
         Log($"shielded speed {speed:0.000} per frame, its own {boss.bloonModel.speedFrames:0.000}");
         Assert(speed < boss.bloonModel.speedFrames * 0.75f, $"It is slowed while shielded: {speed} per frame");
         Assert(GildebloonHud.ShieldShown > 0.5f, $"The shield bar shows it: {GildebloonHud.ShieldShown}");
+        // Under the skulls, like the game's bar for Diamondback's tail (#27)
+        var panelUi = AssertNotNull(UnityEngine.Object.FindObjectOfType<Il2CppAssets.Scripts.Unity.UI_New.InGame.Races.BossUI>(), "No boss panel")!;
+        var hpBar = panelUi.hpBarImg.transform.parent.GetComponent<RectTransform>();
+        var shieldBar = AssertNotNull(GildebloonHud.ShieldBar, "The shield bar is up")!;
+        var hpCorners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
+        var barCorners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
+        hpBar.GetWorldCorners(hpCorners);
+        shieldBar.GetWorldCorners(barCorners);
+        Log($"health bar {hpCorners[0]}..{hpCorners[2]}, shield bar {barCorners[0]}..{barCorners[2]}");
+        Assert(barCorners[1].y <= hpCorners[0].y + 1, "The shield bar's top is under the health bar's bottom");
+        Assert(barCorners[0].x >= hpCorners[0].x - 1 && barCorners[2].x <= hpCorners[2].x + 1, "The shield bar is within the health bar's width");
         yield return new WaitForSecondsRealtime(0.1f);
         yield return Screenshot("gildebloon-repossession-ring");
         yield return new WaitForSecondsRealtime(0.3f);

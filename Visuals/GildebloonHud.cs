@@ -20,6 +20,7 @@ namespace GildebloonMod;
 /// and coins flying from the cash to Gildebloon (or back), so it is plain where the money went;</item>
 /// <item>the Repossession at a skull: a big "Repossession!" with what it took under it, on the half of the screen
 /// Gildebloon isn't on, so it doesn't cover it;</item>
+/// <item>the shield from a skull: a gold bar under the skulls, like the game's bar for Diamondback's tail (#27);</item>
 /// <item>a selected seized tower's time left.</item>
 /// </list>
 /// Made with Mod Helper's components once, as a template that lasts the session, and copied into each match as plain
@@ -41,14 +42,28 @@ public static class GildebloonHud
     private static TMP_Text? amount;
     private static TMP_Text? change;
 
-    /// <summary>The shield from a skull: a gold bar under the Vault that empties as it is hit, and how wide it is full</summary>
+    /// <summary>
+    /// The shield from a skull: a gold bar under the skulls that empties as it is hit (#27). A copy of the bar the game
+    /// shows there for Diamondback's tail, so it looks like the game's own and goes with the boss panel.
+    /// </summary>
     private static GameObject? shieldBar;
+
+    /// <summary>The bar's mask, filled from the left as far as the shield is left, and the gold inside it</summary>
     private static UnityEngine.UI.Image? shieldFill;
-    private static float shieldWidth;
+    private static UnityEngine.UI.Image? shieldGold;
+
+    /// <summary>Where the copy sits, and the game's own bars that can show there too, so it goes under them</summary>
+    private static Vector2 shieldAt;
+    private static GameObject?[] gameBars = [];
+
+    private static readonly Color Gold = new(1f, 0.78f, 0.1f);
+    private static readonly Color GoldBlink = new(1f, 0.97f, 0.75f);
 
     /// <summary>How full the shield bar shows, 0 when hidden, for tests</summary>
-    public static float ShieldShown => shieldBar != null && shieldBar.activeSelf && shieldFill != null
-        ? shieldFill.rectTransform.sizeDelta.x / Math.Max(1, shieldWidth) : 0;
+    public static float ShieldShown => shieldBar != null && shieldBar.activeInHierarchy && shieldFill != null ? shieldFill.fillAmount : 0;
+
+    /// <summary>The shield bar while it is up, for tests</summary>
+    public static RectTransform? ShieldBar => shieldBar != null && shieldBar.activeInHierarchy ? shieldBar.GetComponent<RectTransform>() : null;
     private static float changeStart = -100;
     private static bool subscribed;
 
@@ -96,16 +111,7 @@ public static class GildebloonHud
         var stolen = "$" + Money(GildebloonBrain.Stolen);
         if (amount!.text != stolen) amount.text = stolen;
         var shield = GildebloonBrain.ShieldLeft;
-        shieldBar!.SetActive(shield > 0 && GildebloonBrain.ShieldSecondsLeft > 0);
-        if (shield > 0)
-        {
-            var size = shieldFill!.rectTransform.sizeDelta;
-            shieldFill.rectTransform.sizeDelta = new Vector2(shieldWidth * shield, size.y);
-            // it blinks in its last two seconds
-            var left = GildebloonBrain.ShieldSecondsLeft;
-            shieldFill.color = left < 2 && Mathf.Repeat(Time.unscaledTime * 4, 1) < 0.5f
-                ? new Color(1f, 0.97f, 0.75f) : new Color(1f, 0.78f, 0.1f);
-        }
+        UpdateShield();
 
         var age = Time.unscaledTime - changeStart;
         change!.gameObject.SetActive(age < ChangeSeconds);
@@ -120,6 +126,76 @@ public static class GildebloonHud
             banner.alpha = Math.Min(1, (BannerSeconds - shown) / 0.5f);
             banner.transform.localScale = Vector3.one * (1 + 0.15f * Math.Max(0, 1 - shown * 4));
         }
+    }
+
+    private static void UpdateShield()
+    {
+        if (shieldBar == null) return;
+        var shield = GildebloonBrain.ShieldLeft;
+        var up = shield > 0 && GildebloonBrain.ShieldSecondsLeft > 0;
+        if (shieldBar.activeSelf != up) shieldBar.SetActive(up);
+        if (!up) return;
+        shieldFill!.fillAmount = (float) shield;
+        // it blinks in its last two seconds
+        shieldGold!.color = GildebloonBrain.ShieldSecondsLeft < 2 && Mathf.Repeat(Time.unscaledTime * 4, 1) < 0.5f ? GoldBlink : Gold;
+        // Under the game's own bars there (Diamondback's tail, Blastapopoulos's heat, Dreadbloon's armour) when another
+        // boss shows one in the same match
+        var rect = shieldBar.GetComponent<RectTransform>();
+        var below = gameBars.Count(bar => bar != null && bar.activeInHierarchy);
+        var at = shieldAt - new Vector2(0, below * rect.rect.height * 1.6f);
+        if (rect.anchoredPosition != at) rect.anchoredPosition = at;
+    }
+
+    /// <summary>
+    /// The shield bar, copied from the game's bar for Diamondback's tail under the skulls: its own look and place, with
+    /// gold in it, the Vault's coin for the tail's icon, and no animator, so the game leaves it to us
+    /// </summary>
+    private static void BuildShield(BossUI ui, UnityEngine.UI.Image? coin)
+    {
+        shieldBar = null;
+        if (ui.tailBar == null || ui.tailBarImg == null) return;
+        var tail = ui.tailBar.transform;
+        var copy = Object.Instantiate(ui.tailBar, tail.parent, false);
+        copy.name = "GildebloonShield";
+        copy.transform.SetSiblingIndex(tail.GetSiblingIndex() + 1);
+        foreach (var animator in copy.GetComponentsInChildren<Animator>(true)) Object.Destroy(animator);
+        Child(copy, "RedFlash")?.SetActive(false);
+        Child(copy, "Highlight")?.SetActive(false);
+        Child(copy, "FortifiedOFF")?.SetActive(false);
+        if (Child(copy, "FortifiedON") is { } icon)
+        {
+            var image = icon.GetComponent<UnityEngine.UI.Image>();
+            if (coin != null && coin.sprite != null) image.sprite = coin.sprite;
+            else icon.SetActive(false);
+        }
+
+        // Behind the fill, what is used up; inside the mask, plain gold for the tail's scales
+        if (Child(copy, "BG")?.GetComponent<UnityEngine.UI.Image>() is { } behind) behind.color = new Color(0.3f, 0.18f, 0.02f);
+        shieldFill = copy.transform.Find(Path(ui.tailBarImg.transform, tail))?.GetComponent<UnityEngine.UI.Image>();
+        shieldGold = Child(copy, "Texture")?.GetComponent<UnityEngine.UI.Image>();
+        if (shieldFill == null || shieldGold == null)
+        {
+            Object.Destroy(copy);
+            return;
+        }
+        var white = Texture2D.whiteTexture;
+        shieldGold.sprite = Sprite.Create(white, new Rect(0, 0, white.width, white.height), new Vector2(0.5f, 0.5f));
+        shieldGold.color = Gold;
+        shieldAt = copy.GetComponent<RectTransform>().anchoredPosition;
+        gameBars = [ui.tailBar, ui.heatBar, ui.armourBarContainer];
+        copy.SetActive(false);
+        shieldBar = copy;
+    }
+
+    private static GameObject? Child(GameObject root, string name) =>
+        root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name)?.gameObject;
+
+    /// <summary>The path from <paramref name="root"/> down to <paramref name="t"/>, for Transform.Find in a copy</summary>
+    private static string Path(Transform t, Transform root)
+    {
+        var path = t.name;
+        for (var at = t.parent; at != null && at != root; at = at.parent) path = at.name + "/" + path;
+        return path;
     }
 
     /// <summary>The Repossession at a skull, shown big for a moment where Gildebloon isn't</summary>
@@ -445,18 +521,6 @@ public static class GildebloonHud
         changeText.Text.textWrappingMode = TextWrappingModes.NoWrap;
         changeText.gameObject.SetActive(false);
 
-        // The shield bar, under the Vault and as wide, drawn with the panel (so it hides with it)
-        shieldWidth = width - height * 0.3f;
-        var bar = vault.AddImage(new Info("Shield", 0, -height * 0.9f, width, height * 0.55f), VanillaSprites.BarfillContainer);
-        var fill = bar.AddImage(new Info("Fill", -shieldWidth / 2, 0, shieldWidth, height * 0.36f)
-        {
-            Anchor = new Vector2(0.5f, 0.5f), Pivot = new Vector2(0, 0.5f)
-        }, VanillaSprites.Barfillgreen);
-        // the game's fill is green; a plain white one takes the gold as it is
-        var white = Texture2D.whiteTexture;
-        fill.Image.sprite = Sprite.Create(white, new Rect(0, 0, white.width, white.height), new Vector2(0.5f, 0.5f));
-        fill.Image.color = new Color(1f, 0.78f, 0.1f);
-        bar.gameObject.SetActive(false);
         panelTemplate = vault.gameObject;
 
         // The Repossession banner: a big heading and what it took under it, placed when it shows
@@ -519,8 +583,7 @@ public static class GildebloonHud
         if (above.parent == canvas.transform) panel.transform.SetSiblingIndex(above.GetSiblingIndex() + 1);
         amount = panel.transform.Find("Amount").GetComponent<TMP_Text>();
         change = panel.transform.Find("Change").GetComponent<TMP_Text>();
-        shieldBar = panel.transform.Find("Shield").gameObject;
-        shieldFill = shieldBar.transform.Find("Fill").GetComponent<UnityEngine.UI.Image>();
+        BuildShield(ui, panel.transform.Find("Coin")?.GetComponent<UnityEngine.UI.Image>());
 
         var bannerCopy = Object.Instantiate(bannerTemplate!, canvas, false);
         bannerCopy.name = "Repossession";
