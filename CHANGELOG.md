@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Its damage states are easy to tell apart now: big dark dents, then cracks, a plaster and the door
   hanging open, then grime, a black eye and a broken crown. Before, they hardly showed in the game (#24).
+- The shield bar from a Repossession sits under the skulls, like Diamondback's bar, instead of under the Vault. It
+  stays on screen while a tower is selected (#27).
 
 ### Fixed
 
