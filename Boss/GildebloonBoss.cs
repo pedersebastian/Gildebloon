@@ -19,7 +19,8 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override int ApiVersion => CbcApi.Version;
 
-    // TODO set MinCbcVersion to the first CBC release with the boss API, as in thunderstore.toml
+    /// <summary>The first CBC release with the boss API, as in thunderstore.toml</summary>
+    public override string MinCbcVersion => "2.18.0";
 
     public override IReadOnlyList<int> TierHealth => Gildebloon.Health;
 
@@ -35,7 +36,7 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override string? PortraitSprite(bool elite) => Portrait(elite ? "GildebloonElite" : "Gildebloon");
 
-    public override string? HudIconSprite() => Portrait("Gildebloon");
+    public override string? HudIconSprite(bool elite) => Portrait("Gildebloon");
 
     /// <summary>It has no effects of the game's: the game's are hidden and it has its pile of money instead</summary>
     public override bool ShowMapLook(BossMapContext context)

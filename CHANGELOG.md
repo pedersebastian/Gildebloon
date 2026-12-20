@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Needs Custom Boss Challenge 2.18.0, the first release other mods can add bosses to. An older one leaves Gildebloon
+  out and says why in the log.
 - Its damage states are easy to tell apart now: big dark dents, then cracks, a plaster and the door
   hanging open, then grime, a black eye and a broken crown. Before, they hardly showed in the game (#24).
 - The shield bar from a Repossession sits under the skulls, like Diamondback's bar, instead of under the Vault. It
