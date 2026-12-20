@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hanging open, then grime, a black eye and a broken crown. Before, they hardly showed in the game (#24).
 - The shield bar from a Repossession sits under the skulls, like Diamondback's bar, instead of under the Vault. It
   stays on screen while a tower is selected (#27).
+- The Build workflow runs on every push, tag and pull request, and builds against the Custom Boss Challenge release
+  that MinCbcVersion names, downloaded from GitHub. Before, it only ran by hand and couldn't build.
 
 ### Fixed
 
