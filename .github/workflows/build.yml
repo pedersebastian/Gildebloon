@@ -3,9 +3,19 @@
 # If you don't want Mod Helper to overwrite any manual changes to this file, set <GenerateActionsWorkflow>false</GenerateActionsWorkflow>
 name: Build
 
-# By hand only until a Custom Boss Challenge release has the boss API: the build needs its DLL, which this
-# workflow does not download yet
+# Builds the mod on every push and pull request, and releases it for a tag (or a run by hand with a tag).
+# GenerateActionsWorkflow is false in the csproj, so Mod Helper no longer overwrites the changes here. The build is made
+# against the Custom Boss Challenge release named by MinCbcVersion in Boss/GildebloonBoss.cs, downloaded from its
+# GitHub release and passed to the build as CbcDll.
 on:
+  push:
+    # '**' also matches branch names with a /, which '*' doesn't
+    branches:
+      - '**'
+    tags:
+      - '*'
+  # Never a release: IS_RELEASE is false, so nothing is published
+  pull_request:
   workflow_dispatch:
     inputs:
       tag:
@@ -24,6 +34,8 @@ env:
   BLOONSTD6: ./BloonsTD6
   MOD_HELPER_NAME: Btd6ModHelper
   MOD_HELPER_REPO: gurrenm3/BTD-Mod-Helper
+  CBC_REPO: pedersebastian/CustomBossChallenge
+  CBC_DIR: ./CustomBossChallengeRelease
 
   RELEASE_TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
   IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
@@ -80,6 +92,26 @@ jobs:
           repo: ${{ env.MOD_HELPER_REPO }}
           path: ${{ env.BLOONSTD6 }}/Mods/
 
+      - name: Read MinCbcVersion
+        working-directory: ${{ env.PROJECT_NAME }}
+        run: |
+          version=$(grep -oP 'MinCbcVersion\s*=>\s*"\K[^"]+' Boss/GildebloonBoss.cs)
+          if [ -z "$version" ]; then
+            echo "MinCbcVersion not found in Boss/GildebloonBoss.cs" >&2
+            exit 1
+          fi
+          echo "CBC_VERSION=$version" >> "$GITHUB_ENV"
+          echo "Built against Custom Boss Challenge $version" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download Custom Boss Challenge ${{ env.CBC_VERSION }}
+        uses: robinraju/release-downloader@v1.13
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ env.CBC_REPO }}
+          tag: ${{ env.CBC_VERSION }}
+          fileName: CustomBossChallenge.*
+          out-file-path: ${{ env.CBC_DIR }}
+
       - name: Download btd6.targets
         shell: bash
         run: |
@@ -94,7 +126,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Build
-        run: dotnet build -c Release -p:BloonsTD6="../${{ env.BLOONSTD6 }}" "${{ env.PROJECT_NAME }}/${{ env.PROJECT_NAME }}.csproj"
+        run: dotnet build -c Release -p:BloonsTD6="../${{ env.BLOONSTD6 }}" -p:CbcDll="${{ github.workspace }}/${{ env.CBC_DIR }}/CustomBossChallenge.dll" "${{ env.PROJECT_NAME }}/${{ env.PROJECT_NAME }}.csproj"
 
       - name: Upload Mod DLL
         uses: actions/upload-artifact@v7
