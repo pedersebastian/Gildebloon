@@ -1072,6 +1072,67 @@ public class GildebloonOverlayTest : GildebloonTest
 }
 
 /// <summary>
+/// The game gives Gildebloon's display to the next boss made from Bloonarius: tier 6 is made from tier 5, so a Bloonarius
+/// there gets it with its rig, which Gildebloon shrinks for towers' effects, at its own size, and with its body drawn (#42)
+/// </summary>
+[FullSuiteOnly("watches a Bloonarius for 10 s: it shrank only after a few")]
+public class GildebloonSharedDisplayTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        var dcm = WeakBossDcm();
+        dcm.bloonModifiers.healthMultipliers.boss = 1;
+        dcm.bloonModifiers.bossSpeedMultiplier = 0.2f;
+        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions
+        {
+            Tiers = 7, SpawnRounds = "40,41,42,43,44,45,46",
+            TierBosses = "Gildebloon,Bloonarius,Gildebloon,Gildebloon,Gildebloon,Bloonarius,Gildebloon"
+        }));
+        var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
+
+        manager.SpawnBoss(5, false);
+        yield return WaitFor(() => GildebloonLook.Look != null && Rig() is { } shrunk && shrunk.localScale == GildebloonLook.OverlayScale,
+            "Gildebloon with the rig shrunk", 10);
+        yield return new WaitForSecondsRealtime(2);
+        var display = manager.CurrentBoss!.GetUnityDisplayNode().Pointer;
+        manager.CurrentBoss.Destroy();
+        yield return new WaitForSecondsRealtime(1);
+
+        manager.SpawnBoss(6, false);
+        yield return WaitFor(() => Rig() != null, "Bloonarius", 10);
+        var boss = manager.CurrentBoss!;
+        AssertEquals(boss.GetUnityDisplayNode().Pointer, display, "Bloonarius has the display Gildebloon had");
+        var start = Time.realtimeSinceStartup;
+        var last = Vector3.zero;
+        var wrong = 0;
+        while (Time.realtimeSinceStartup - start < 10)
+        {
+            var rig = Rig()!;
+            if (rig.localScale != last)
+            {
+                last = rig.localScale;
+                var animator = boss.GetUnityDisplayNode().GetComponentInChildren<Animator>();
+                var state = animator != null && animator.GetCurrentAnimatorClipInfo(0) is {Length: > 0} info ? info[0].clip.name : "none";
+                Log($"after {Time.realtimeSinceStartup - start:0.0} s: rig {last.ToString("F2")} at {rig.localPosition.ToString("F2")}, playing {state}");
+            }
+            if (Vector3.Distance(rig.localScale, Vector3.one) > 0.05f) wrong++;
+            yield return null;
+        }
+        AssertEquals(wrong, 0, "Frames with Bloonarius's rig at another size than its own");
+        Assert(GildebloonLook.BodyShows(boss), "Bloonarius's body is drawn");
+        yield return Screenshot("gildebloon-bloonarius-after");
+        yield return ToMainMenu();
+
+        Transform? Rig()
+        {
+            var node = manager.CurrentBoss?.GetUnityDisplayNode();
+            return node == null ? null
+                : node.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == GildebloonLook.OverlaysName)?.parent;
+        }
+    }
+}
+
+/// <summary>
 /// Gildebloon never stands still for a player with a lot of cash and weak towers (#25): its health goes down between
 /// skulls. A shield from every Toll once made tier 3 stand at 195,001 of 200,000 (2026-11-22); Tolls give none now.
 /// </summary>
