@@ -276,6 +276,9 @@ public static class GildebloonLook
 
     public static string? BaseAnimation => Boss?.Body?.Player.Base;
 
+    /// <summary>How big the shell of the shield is on the boss, 0 when it isn't there, for tests</summary>
+    public static float ShellScale => Boss?.Body?.Player.ShellScale ?? 0;
+
     /// <summary>The look on the Gildebloon alive, for tests</summary>
     public static GameObject? Look => Boss?.Look;
 
@@ -454,6 +457,7 @@ public static class GildebloonLook
             look.Skulls = SkullsPassed(look.Bloon);
             look.Dashes = GildebloonBrain.Dashes;
             look.Armoured = GildebloonBrain.Armour(look.Bloon) > 0;
+            if (look.Armoured) body.Player.HoldShell();
             look.Hits.Start(HealthShare(look.Bloon));
             look.NextIdle = Time.time + 8;
             if (Spawned.Add(look.Bloon.Pointer)) body.Player.Play(elite ? "EliteSpawn" : "Spawn");
@@ -941,7 +945,8 @@ public static class GildebloonLook
         var armoured = GildebloonBrain.Armour(boss) > 0;
         if (armoured != look.Armoured)
         {
-            player.Play(armoured ? "VaultUp" : "VaultBreak");
+            if (armoured) player.RaiseShell();
+            else player.BreakShell();
             look.Armoured = armoured;
         }
 

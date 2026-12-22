@@ -247,11 +247,34 @@ public sealed class GildebloonClipPlayer
     private readonly GildebloonBodyData data;
     private GildebloonBodyData.Clip? baseClip, clip, from;
     private float baseTime, time, fromTime, blend = BlendSeconds, sinceInterest = InterestSeconds;
-    private string? queued;
+
+    /// <summary>What waits for the animation playing, in the order it came</summary>
+    private readonly List<string> queued = [];
+
+    /// <summary>
+    /// The part that is the shield (-1 without one, as the padlock's), how it is while the shield is up, whether it is
+    /// up now and whether it was in the pose blended from. Only VaultUp, VaultBreak and Interest move it: the loops and
+    /// the rest have it at no size, so it is held here (#40)
+    /// </summary>
+    private readonly int shellPart = -1;
+    private readonly GildebloonBodyData.Pose shellUp;
+    private bool shell, fromShell;
+
+    /// <summary>
+    /// How far into VaultBreak its shell is whole. It builds the shell first, for one that wasn't there; before this a
+    /// shell that is up stays whole
+    /// </summary>
+    private const float ShellWholeSeconds = 13 / 24f;
 
     public GildebloonClipPlayer(GildebloonBodyData data, string baseClip = "Idle")
     {
         this.data = data;
+        var part = data.PartIndex("VaultShell");
+        if (part >= 0 && data.Clips.TryGetValue("VaultUp", out var up) && up.Tracks.TryGetValue(part, out var track) && track.Length > 0)
+        {
+            shellPart = part;
+            shellUp = track[^1];
+        }
         SetBase(baseClip);
     }
 
@@ -281,7 +304,7 @@ public sealed class GildebloonClipPlayer
         if (clip != null && Rank(name) < Rank(clip.Name)) return false;
         if (clip != null && Final.Contains(clip.Name) && !Final.Contains(name)) return false;
         // An idle that waited was for the one cut off: no smug look as the shield shatters in the middle of a Toll
-        if (queued != null && Rank(queued) <= Rank("IdleSmug")) queued = null;
+        queued.RemoveAll(waiting => Rank(waiting) <= Rank("IdleSmug"));
         Begin(next);
         return true;
     }
@@ -292,7 +315,8 @@ public sealed class GildebloonClipPlayer
         clip = next;
         time = 0;
         // What waited for the animation before it doesn't come after its end (#37); a Payout is queued after Death starts
-        if (Final.Contains(next.Name)) queued = null;
+        if (Final.Contains(next.Name)) queued.Clear();
+        shell = next.Name == "VaultUp" || (shell && !Final.Contains(next.Name));
         LastPlayed = next.Name;
     }
 
@@ -308,8 +332,32 @@ public sealed class GildebloonClipPlayer
     public void Queue(string name)
     {
         if (clip == null || (Finished && clip.Name != name)) Play(name);
-        else queued = name;
+        else if (!queued.Contains(name)) queued.Add(name);
     }
+
+    /// <summary>
+    /// The shield came: VaultUp once what plays now is done (it comes at a skull, with Repossession), and from then on
+    /// the shell stays round it until <see cref="BreakShell"/>
+    /// </summary>
+    public void RaiseShell()
+    {
+        // The last one still waits to break, so the shell is there
+        if (queued.Remove("VaultBreak") && shell) return;
+        Queue("VaultUp");
+    }
+
+    /// <summary>The shield was there already as this look came (a retry, a continued game): the shell without VaultUp</summary>
+    public void HoldShell() => shell = fromShell = shellPart >= 0;
+
+    /// <summary>The shield is gone: VaultBreak, at once if it may cut in</summary>
+    public void BreakShell()
+    {
+        queued.Remove("VaultUp");
+        if (!Play("VaultBreak") && (clip == null || !Final.Contains(clip.Name))) Queue("VaultBreak");
+    }
+
+    /// <summary>How big the shell of the shield is now, 0 when it isn't there, for tests</summary>
+    public float ShellScale => shellPart < 0 ? 0 : PoseOf(shellPart).Scale.X;
 
     public void Advance(float seconds)
     {
@@ -321,11 +369,11 @@ public sealed class GildebloonClipPlayer
         if (clip == null) return;
         time += seconds;
         if (time < clip.Seconds) return;
-        if (queued != null)
+        if (queued.Count > 0)
         {
             // The one playing is done, so the one that waited follows on from it also when it matters less (#49)
-            var name = queued;
-            queued = null;
+            var name = queued[0];
+            queued.RemoveAt(0);
             if (data.Clips.TryGetValue(name, out var next))
             {
                 Begin(next);
@@ -346,10 +394,19 @@ public sealed class GildebloonClipPlayer
     /// <summary>The pose of a part now</summary>
     public GildebloonBodyData.Pose PoseOf(int part)
     {
-        var now = PoseIn(clip, time, part) ?? PoseIn(baseClip, baseTime, part) ?? data.Parts[part].Rest;
+        var now = PoseAt(clip, time, part, shell);
         if (blend >= BlendSeconds) return now;
-        var before = PoseIn(from, fromTime, part) ?? PoseIn(baseClip, baseTime, part) ?? data.Parts[part].Rest;
-        return GildebloonBodyData.Pose.Lerp(before, now, blend / BlendSeconds);
+        return GildebloonBodyData.Pose.Lerp(PoseAt(from, fromTime, part, fromShell), now, blend / BlendSeconds);
+    }
+
+    private GildebloonBodyData.Pose PoseAt(GildebloonBodyData.Clip? c, float t, int part, bool held)
+    {
+        var pose = PoseIn(c, t, part) ?? PoseIn(baseClip, baseTime, part) ?? data.Parts[part].Rest;
+        if (part != shellPart || !held || c?.Name == "VaultUp") return pose;
+        var breaks = c?.Name == "VaultBreak";
+        if (breaks && t >= ShellWholeSeconds) return pose;
+        // Never smaller than whole; Interest makes it pulse a little bigger
+        return (breaks ? pose : shellUp) with {Scale = Vector3.Max(pose.Scale, shellUp.Scale)};
     }
 
     /// <summary>Whether a part has a pose of its own in the animation playing, for Elite's parts</summary>
@@ -364,7 +421,10 @@ public sealed class GildebloonClipPlayer
     {
         from = source;
         fromTime = sourceTime;
+        fromShell = shell;
         blend = 0;
+        // It has shattered
+        if (source?.Name == "VaultBreak") shell = false;
     }
 }
 
