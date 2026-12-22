@@ -6,7 +6,7 @@ Gildebloon
 A boss for Bloons TD 6, made for the mod
 [Custom Boss Challenge](https://github.com/pedersebastian/CustomBossChallenge): a golden vault that takes your cash, hides
 behind a shield made of it and pays it back when it is beaten. It needs Custom Boss Challenge, and shows up in its Boss
-Creator once both are installed. Not released yet.
+Creator once both are [installed](#installation).
 
 <p align="center">
 <img alt="Gildebloon" height="220" src="Images/Gildebloon.png">
@@ -14,6 +14,16 @@ Creator once both are installed. Not released yet.
 </p>
 
 [![Requires BTD6 Mod Helper](https://raw.githubusercontent.com/gurrenm3/BTD-Mod-Helper/master/banner.png)](https://github.com/gurrenm3/BTD-Mod-Helper#readme)
+
+## Installation
+
+1. Install [MelonLoader](https://melonwiki.xyz/) (0.7.3 or newer) and
+   [BTD6 Mod Helper](https://github.com/gurrenm3/BTD-Mod-Helper#readme) (3.6.9 or newer).
+2. Install [Custom Boss Challenge](https://github.com/pedersebastian/CustomBossChallenge#installation), 2.18.0 or newer.
+   With an older one, Gildebloon is left out.
+3. Download `Gildebloon.dll` from the [latest release](https://github.com/pedersebastian/Gildebloon/releases/latest) and
+   put it in the `Mods` folder of your BTD6 installation.
+4. Start the game, open the **Boss Creator** from the main menu and choose Gildebloon as the boss.
 
 ## How the boss fights
 
