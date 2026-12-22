@@ -53,6 +53,9 @@ public static class GildebloonSeizeLook
         public GildebloonPadlock.Instance? Model;
         public float Total;
         public float Phase;
+
+        /// <summary>The tower's display that has the outline: an upgrade gives it another (#45)</summary>
+        public IntPtr Dressed;
         public readonly List<(Renderer Renderer, MaterialPropertyBlock? Before)> Outlined = new();
     }
 
@@ -207,7 +210,6 @@ public static class GildebloonSeizeLook
             padlock.Timer = timer;
         }
 
-        Dress(padlock, display.gameObject);
         return padlock;
     }
 
@@ -236,7 +238,12 @@ public static class GildebloonSeizeLook
     /// </summary>
     private static void Dress(Padlock padlock, GameObject display)
     {
-        foreach (var renderer in display.GetComponentsInChildren<Renderer>())
+        var renderers = display.GetComponentsInChildren<Renderer>();
+        // The game builds a new display over a few frames
+        if (renderers.Length == 0) return;
+        Undress(padlock);
+        padlock.Dressed = display.Pointer;
+        foreach (var renderer in renderers)
         {
             var material = renderer.sharedMaterial;
             if (material == null || !material.HasProperty(OutlineColor)) continue;
@@ -258,10 +265,21 @@ public static class GildebloonSeizeLook
         }
     }
 
+    /// <summary>Gives the renderers their own property blocks back</summary>
+    private static void Undress(Padlock padlock)
+    {
+        foreach (var (renderer, before) in padlock.Outlined)
+        {
+            if (renderer != null) renderer.SetPropertyBlock(before);
+        }
+        padlock.Outlined.Clear();
+    }
+
     private static void Place(Padlock padlock, float left)
     {
         var display = padlock.Tower.GetUnityDisplayNode();
         if (display == null) return;
+        if (padlock.Dressed != display.gameObject.Pointer) Dress(padlock, display.gameObject);
         var share = padlock.Total > 0 ? Mathf.Clamp01(left / padlock.Total) : 0;
         if (padlock.Model is { } model)
         {
@@ -281,10 +299,7 @@ public static class GildebloonSeizeLook
     {
         try
         {
-            foreach (var (renderer, before) in padlock.Outlined)
-            {
-                if (renderer != null) renderer.SetPropertyBlock(before);
-            }
+            Undress(padlock);
 
             // let go in play, the modelled one springs open first and bursts after
             if (burst && padlock.Model is { } model && padlock.Root != null)

@@ -30,6 +30,9 @@ public static class GildebloonMapOoze
     private static bool loaded;
 
     private static GameObject? shown;
+
+    /// <summary>The camera it is on, whose view it frames</summary>
+    private static Camera? on;
     private static Transform?[] parts = [];
     private static GildebloonClipPlayer? player;
 
@@ -95,15 +98,12 @@ public static class GildebloonMapOoze
     public static void Show(Camera camera, Transform map)
     {
         if (shown != null || data == null || !Material() || !camera.orthographic) return;
-        var height = camera.orthographicSize * 2;
-        var width = height * camera.aspect;
         var root = new GameObject(RootName);
         root.transform.SetParent(camera.transform, false);
         // In front of the map, behind the HUD (a canvas of its own); its bead rises towards the camera
         root.transform.localPosition = new Vector3(0, 0, camera.nearClipPlane + Distance);
         // Its up (Unity's y, Blender's z) towards the camera, its top (Unity's z) to the top of the screen
         root.transform.localRotation = Quaternion.Euler(-90, 0, 0);
-        root.transform.localScale = new Vector3(width / ModelWidth, width / ModelWidth, height / ModelDepth);
 
         parts = new Transform?[data.Parts.Count];
         for (var i = 0; i < data.Parts.Count; i++)
@@ -120,11 +120,24 @@ public static class GildebloonMapOoze
         }
 
         shown = root;
+        on = camera;
         forMap = map;
-        Area = new Bounds(Vector3.zero, new Vector3(width, 0, height));
+        Area = default;
+        Fit();
         player = new GildebloonClipPlayer(data, "Ooze");
         Pose();
-        ModHelper.Msg<ModMain>($"Gildebloon's gold round the screen: {width:0} x {height:0}");
+        ModHelper.Msg<ModMain>($"Gildebloon's gold round the screen: {Area.size.x:0} x {Area.size.z:0}");
+    }
+
+    /// <summary>Makes it as big as the camera's view, again when the game's window gets another size or shape (#50)</summary>
+    private static void Fit()
+    {
+        if (shown == null || on == null) return;
+        var height = on.orthographicSize * 2;
+        var width = height * on.aspect;
+        if (Mathf.Approximately(Area.size.x, width) && Mathf.Approximately(Area.size.z, height)) return;
+        Area = new Bounds(Vector3.zero, new Vector3(width, 0, height));
+        shown.transform.localScale = new Vector3(width / ModelWidth, width / ModelWidth, height / ModelDepth);
     }
 
     /// <summary>Takes the gold away</summary>
@@ -132,6 +145,7 @@ public static class GildebloonMapOoze
     {
         if (shown != null) Object.Destroy(shown);
         shown = null;
+        on = null;
         forMap = null;
         player = null;
         parts = [];
@@ -148,6 +162,7 @@ public static class GildebloonMapOoze
             return;
         }
 
+        Fit();
         player.Advance(Time.deltaTime);
         Pose();
     }

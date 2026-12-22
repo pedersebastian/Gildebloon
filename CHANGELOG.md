@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The shield is seen on Gildebloon: a golden shell grows round it after a skull's Repossession, stays while the shield
   is up and shatters as it goes (#40).
 - A Bloonarius that comes after Gildebloon in Advanced Mode, at tier 6 and up, keeps its own size (#42).
+- A seized Banana Farm keeps its gold outline when it is upgraded (#45).
+- The gold glow round the screen follows the edges when the game's window changes size (#50).
 
 ## [0.1.0] - 2026-12-22
 
