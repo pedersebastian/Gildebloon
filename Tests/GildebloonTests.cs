@@ -1072,6 +1072,75 @@ public class GildebloonOverlayTest : GildebloonTest
 }
 
 /// <summary>
+/// What Gildebloon puts on the map keeps up with changes: the gold outline of a seized Banana Farm that is upgraded, which
+/// gives it a new display (#45), and the glow round the screen when the window gets another shape (#50)
+/// </summary>
+[FullSuiteOnly("waits until a seized farm is free again")]
+public class GildebloonMapChangesTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        var dcm = WeakBossDcm();
+        dcm.bloonModifiers.healthMultipliers.boss = 30;
+        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+        var bridge = InGame.instance.bridge;
+        var towers = bridge.Simulation.towerManager;
+
+        // Put up by the test when the player has ambient map effects off, so their setting is left alone
+        yield return WaitFor(() => GildebloonMapLook.Showing, "Gildebloon's effects on the map", 10);
+        var camera = Camera.main!;
+        if (!BossScreen.AmbientMapEffectsEnabled) GildebloonMapOoze.Show(camera, BossScreen.MapRoot()!);
+        yield return WaitFor(() => GildebloonMapOoze.Shown != null, "The glow round the screen", 10);
+        var (scale, aspect) = (GildebloonMapOoze.Shown!.transform.localScale, camera.aspect);
+        camera.aspect = aspect * 0.6f;
+        yield return null;
+        yield return null;
+        Assert(Math.Abs(camera.aspect - aspect * 0.6f) < 0.001f, $"The camera has the window's new shape: {camera.aspect}");
+        var narrow = GildebloonMapOoze.Shown!.transform.localScale;
+        Log($"glow {scale.ToString("F2")} -> {narrow.ToString("F2")} over {GildebloonMapOoze.Area.size}");
+        Assert(Math.Abs(narrow.x - scale.x * 0.6f) < 0.01f * scale.x && Math.Abs(narrow.z - scale.z) < 0.01f * scale.z,
+            $"The glow is as wide as the view: {scale} -> {narrow}");
+        camera.ResetAspect();
+        yield return null;
+        yield return null;
+        Assert(Vector3.Distance(GildebloonMapOoze.Shown!.transform.localScale, scale) < 0.01f * scale.x, "And back again");
+        yield return Screenshot("gildebloon-glow");
+        if (!BossScreen.AmbientMapEffectsEnabled) GildebloonMapOoze.Hide();
+
+        yield return UntilBossArrives();
+        var boss = bridge.Simulation.map.spawner.bossBloonManager.CurrentBoss!;
+        var match = InGame.instance.GetGameModel();
+        CreateTowerAt(bridge, new Vector2(boss.Position.X + 25, boss.Position.Y + 30), match.GetTowerFromId("BananaFarm"), costOverride: 0);
+        yield return WaitFor(() => towers.GetTowersByBaseId(GildebloonBrain.FarmBaseId).ToList().Count > 0, "The farm", 10);
+        var farm = towers.GetTowersByBaseId(GildebloonBrain.FarmBaseId).ToList()[0];
+        boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
+        yield return WaitForEachFrame(() => GildebloonBrain.SeizedCount > 0, "The farm seized", 5);
+        yield return WaitFor(() => Outlined() > 0, "The seized farm's outline", 2);
+        var first = farm.GetUnityDisplayNode().Pointer;
+
+        farm.UpdateRootModel(match.GetTowerFromId("BananaFarm-300"));
+        yield return WaitFor(() => farm.GetUnityDisplayNode() is { } node && node.Pointer != first, "The upgraded farm's display", 5);
+        yield return WaitFor(() => Outlined() > 0, "The upgraded farm's outline", 2);
+        AssertEquals(GildebloonBrain.SeizedCount, 1, "It is still seized");
+        yield return Screenshot("gildebloon-upgraded-farm");
+
+        yield return WaitFor(() => GildebloonBrain.SeizedCount == 0, "The farm going free", GildebloonBrain.SeizeSeconds + 5);
+        yield return new WaitForSecondsRealtime(0.2f);
+        AssertEquals(Outlined(), 0, "Renderers with the outline once it is free");
+        yield return ToMainMenu();
+
+        int Outlined() => farm.GetUnityDisplayNode() is not { } node ? 0 : node.GetComponentsInChildren<Renderer>().Count(renderer =>
+        {
+            if (!renderer.HasPropertyBlock()) return false;
+            var block = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(block);
+            var colour = block.GetColor("_OutlineColor");
+            return colour.r > 0.9f && colour.g is > 0.7f and < 0.85f;
+        });
+    }
+}
+
+/// <summary>
 /// The game gives Gildebloon's display to the next boss made from Bloonarius: tier 6 is made from tier 5, so a Bloonarius
 /// there gets it with its rig, which Gildebloon shrinks for towers' effects, at its own size, and with its body drawn (#42)
 /// </summary>
