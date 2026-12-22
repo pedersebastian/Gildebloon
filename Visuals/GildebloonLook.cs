@@ -105,6 +105,10 @@ public static class GildebloonLook
         /// <summary>The game's effects of towers on the boss under its display (Bloonarius's), once found</summary>
         public Transform? Overlays;
 
+        /// <summary>Bloonarius's rig once it is shrunk (<see cref="FitOverlays"/>), and how it was before</summary>
+        public Transform? Rig;
+        public Vector3 RigScale, RigPosition;
+
         /// <summary>The game's overlays that coat the boss, found once, and whether each was on last frame</summary>
         public List<(GameObject Overlay, string Coat)>? CoatOverlays;
         public readonly HashSet<string> CoatsOn = new();
@@ -189,8 +193,27 @@ public static class GildebloonLook
     private static void FitOverlays(Shown look, GameObject graphic)
     {
         if (look.Body == null || Overlays(look, graphic)?.parent is not { } rig) return;
+        if (look.Rig == null)
+        {
+            look.Rig = rig;
+            look.RigScale = rig.localScale;
+            look.RigPosition = rig.localPosition;
+        }
         if (rig.localScale != OverlayScale) rig.localScale = OverlayScale;
         if (rig.localPosition != OverlayOffset) rig.localPosition = OverlayOffset;
+    }
+
+    /// <summary>
+    /// Puts Bloonarius's rig back as it was, when the look comes off: the game gives the display to the next boss that
+    /// uses it (a Bloonarius at tier 6 after Gildebloon at tier 5), whose animator takes the size it finds as the rig's
+    /// own and goes back to it once the arrival is over, some 3 s in (#42)
+    /// </summary>
+    private static void UnfitOverlays(Shown look)
+    {
+        if (look.Rig == null) return;
+        look.Rig.localScale = look.RigScale;
+        look.Rig.localPosition = look.RigPosition;
+        look.Rig = null;
     }
 
     /// <summary>Whether Gildebloon shows the game's effects of towers on it now, and how many are on, for tests</summary>
@@ -566,6 +589,7 @@ public static class GildebloonLook
                 else Object.Destroy(look.Look);
             }
 
+            UnfitOverlays(look);
             if (gone && look.GraphicObject != null)
             {
                 Leaving.Add((look.GraphicObject, new List<Renderer>(look.Hidden), Time.realtimeSinceStartup + LeavingSeconds));
