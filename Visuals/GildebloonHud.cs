@@ -73,8 +73,8 @@ public static class GildebloonHud
     /// <summary>The amount it shows, for tests</summary>
     public static string? Shown => amount != null ? amount.text : null;
 
-    /// <summary>Whether the Vault, a banner or the payout is still on screen, so the frames after a match put it away</summary>
-    public static bool Busy => Flying > 0 || (Panel != null && Panel.activeSelf) || Banner != null || SeizedLine != null;
+    /// <summary>Whether the Vault, the shield bar, a banner or the payout is still on screen, so the frames after a match put it away</summary>
+    public static bool Busy => Flying > 0 || (Panel != null && Panel.activeSelf) || (shieldBar != null && shieldBar.activeSelf) || Banner != null || SeizedLine != null;
 
     /// <summary>Called every frame</summary>
     public static void Update()
@@ -94,6 +94,7 @@ public static class GildebloonHud
             if (Panel != null) Panel.SetActive(false);
             if (seizedLine != null) seizedLine.gameObject.SetActive(false);
             if (banner != null) banner.gameObject.SetActive(false);
+            if (shieldBar != null) shieldBar.SetActive(false);
             return;
         }
 
@@ -110,7 +111,6 @@ public static class GildebloonHud
         Panel!.SetActive(!selected);
         var stolen = "$" + Money(GildebloonBrain.Stolen);
         if (amount!.text != stolen) amount.text = stolen;
-        var shield = GildebloonBrain.ShieldLeft;
         UpdateShield();
 
         var age = Time.unscaledTime - changeStart;
@@ -132,7 +132,8 @@ public static class GildebloonHud
     {
         if (shieldBar == null) return;
         var shield = GildebloonBrain.ShieldLeft;
-        var up = shield > 0 && GildebloonBrain.ShieldSecondsLeft > 0;
+        // After a leak the match is over and the brain, which isn't run again, still has the boss with its shield (#39)
+        var up = shield > 0 && GildebloonBrain.ShieldSecondsLeft > 0 && InGame.instance?.bridge?.Simulation?.GameOver != true;
         if (shieldBar.activeSelf != up) shieldBar.SetActive(up);
         if (!up) return;
         shieldFill!.fillAmount = (float) shield;

@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Elite's Interest animation plays to its end and no longer cuts off the Toll (#49).
 - An animation that waits for another now plays after it: the smug look after a big Toll, and a Tax Collector popping
   out of the door after a Repossession (#49).
+- The shield bar goes when Gildebloon leaks or is gone with its shield up (#39).
+- The shield is seen on Gildebloon: a golden shell grows round it after a skull's Repossession, stays while the shield
+  is up and shatters as it goes (#40).
 
 ## [0.1.0] - 2026-12-22
 

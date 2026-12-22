@@ -176,6 +176,81 @@ public class GildebloonBodyTests
         Assert.Equal("VaultBreak", player.LastPlayed);
     }
 
+    /// <summary>
+    /// At a skull the shell grows after Repossession, before the Tax Collector pops out, and stays whole over whatever
+    /// plays until VaultBreak, which starts from it (#40)
+    /// </summary>
+    [Fact]
+    public void TheShellStaysWhileTheShieldIsUp()
+    {
+        const float step = 1 / 60f;
+        var body = Body.Value;
+        var player = new GildebloonClipPlayer(body);
+        player.Play("Repossession");
+        player.RaiseShell();
+        player.Queue("Dispatch");
+        Assert.Equal(0, player.ShellScale);
+        var order = new List<string?> {"Repossession"};
+        for (var t = 0f; t < 10; t += step)
+        {
+            player.Advance(step);
+            if (player.Current != order[^1]) order.Add(player.Current);
+            if (order.Count > 2) Assert.True(player.ShellScale > 0.99f, $"{player.ShellScale} in {player.Current}");
+        }
+        Assert.Equal(["Repossession", "VaultUp", "Dispatch", null], order);
+
+        foreach (var state in new[] {"Damaged66", "Damaged10", "Idle"})
+        {
+            player.SetBase(state);
+            foreach (var name in new[] {"Toll", "Hit", "Interest", "Repossession"})
+            {
+                Assert.True(player.Play(name));
+                while (player.Current != null)
+                {
+                    player.Advance(step);
+                    Assert.True(player.ShellScale > 0.99f, $"{player.ShellScale} in {name} over {state}");
+                }
+            }
+        }
+
+        player.BreakShell();
+        Assert.Equal("VaultBreak", player.Current);
+        for (var t = 0f; t < 1.2f; t += step)
+        {
+            player.Advance(step);
+            Assert.True(player.ShellScale > 0.99f, $"{player.ShellScale} at {t} of VaultBreak");
+        }
+        while (player.Current != null) player.Advance(step);
+        player.Advance(1);
+        Assert.Equal(0, player.ShellScale);
+    }
+
+    /// <summary>A shield gone before VaultUp came leaves no shell, one there from the start needs no VaultUp</summary>
+    [Fact]
+    public void TheShellFollowsAShieldThatComesOrGoesOutOfTurn()
+    {
+        var body = Body.Value;
+        var player = new GildebloonClipPlayer(body);
+        player.Play("Repossession");
+        player.RaiseShell();
+        player.BreakShell();
+        for (var i = 0; i < 200; i++)
+        {
+            player.Advance(0.05f);
+            Assert.NotEqual("VaultUp", player.Current);
+        }
+        Assert.Equal("VaultBreak", player.LastPlayed);
+        Assert.Equal(0, player.ShellScale);
+
+        // A retry with the shield up; then it is beaten
+        var resumed = new GildebloonClipPlayer(body);
+        resumed.HoldShell();
+        Assert.Equal(1, resumed.ShellScale, 2);
+        resumed.Play("Death");
+        resumed.Advance(1);
+        Assert.Equal(0, resumed.ShellScale);
+    }
+
     /// <summary>Interest every second and a Toll every 6 s, as an Elite nothing hits: both play to their end (#49)</summary>
     [Fact]
     public void InterestEverySecondCutsNothingOff()

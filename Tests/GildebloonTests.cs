@@ -574,6 +574,81 @@ public class GildebloonEndTest : GildebloonTest
 }
 
 /// <summary>
+/// The shield is seen (#40): at a skull VaultUp plays after Repossession, and its shell stays round Gildebloon until the
+/// shield goes and VaultBreak shatters it. And its bar goes with the boss (#39): when it is taken away, when it leaks,
+/// and after a restart
+/// </summary>
+[FullSuiteOnly("waits until a skull's shield is gone")]
+public class GildebloonShieldLookTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        var dcm = WeakBossDcm();
+        dcm.startRules.cash = 50_000;
+        dcm.bloonModifiers.healthMultipliers.boss = 1;
+        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 3, SpawnRounds = "40,41,42"}));
+        var bridge = InGame.instance.bridge;
+        var manager = bridge.Simulation.map.spawner.bossBloonManager;
+
+        yield return Shielded(1);
+        var boss = manager.CurrentBoss!;
+        AssertEquals(GildebloonLook.ShellScale, 0f, "No shell yet during Repossession");
+        yield return WaitForEachFrame(() => GildebloonLook.CurrentAnimation == "VaultUp", "VaultUp after Repossession", 8);
+        yield return WaitForEachFrame(() => GildebloonLook.CurrentAnimation != "VaultUp", "VaultUp to its end", 4);
+        yield return Screenshot("gildebloon-shell");
+        var frames = 0;
+        var least = 2f;
+        while (GildebloonBrain.Armour(boss) > 0)
+        {
+            least = Math.Min(least, GildebloonLook.ShellScale);
+            frames++;
+            yield return null;
+        }
+        Log($"the shell was at least {least:0.00} of its size over {frames} frames");
+        Assert(frames > 30 && least > 0.95f, $"The shell stays while the shield is up: {least} over {frames} frames");
+        yield return WaitForEachFrame(() => GildebloonLook.LastAnimation == "VaultBreak", "VaultBreak as it goes", 2);
+        yield return WaitForEachFrame(() => GildebloonLook.CurrentAnimation != "VaultBreak", "VaultBreak to its end", 4);
+        yield return new WaitForSecondsRealtime(0.3f);
+        AssertEquals(GildebloonLook.ShellScale, 0f, "The shell is gone with the shield");
+        boss.Destroy();
+        yield return new WaitForSecondsRealtime(1);
+
+        // Taken away with the shield up
+        yield return Shielded(2);
+        manager.CurrentBoss!.Destroy();
+        yield return new WaitForSecondsRealtime(0.5f);
+        AssertEquals(GildebloonHud.ShieldShown, 0f, "The bar goes when the boss is taken away");
+
+        // Leaked with it up, and a restart
+        yield return Shielded(3);
+        manager.CurrentBoss!.Leaked();
+        yield return WaitForEachFrame(() => bridge.Simulation.GameOver, "The match being over", 5);
+        yield return null;
+        yield return null;
+        AssertEquals(GildebloonHud.ShieldShown, 0f, "The bar goes when it leaks");
+        InGame.instance.RunRestart();
+        for (var start = Time.realtimeSinceStartup; Time.realtimeSinceStartup - start < 2;)
+        {
+            yield return null;
+            if (GildebloonHud.ShieldShown > 0) Fail("The bar shows after a restart");
+        }
+        yield return ToMainMenu();
+
+        // A tier with the shield of its first skull, and its bar
+        IEnumerator Shielded(int tier)
+        {
+            manager.SpawnBoss(tier, false);
+            yield return WaitFor(() => manager.CurrentBoss != null && GildebloonLook.Look != null, $"Tier {tier}'s look", 10);
+            // Spawn (3.5 s) matters more than Repossession
+            yield return WaitForEachFrame(() => GildebloonLook.CurrentAnimation != "Spawn", "Spawn to its end", 6);
+            yield return new WaitForSecondsRealtime(0.5f);
+            manager.CurrentBoss!.SetHealth((int) (manager.CurrentBoss.bloonModel.maxHealth * 0.79f));
+            yield return WaitForEachFrame(() => GildebloonHud.ShieldShown > 0, $"Tier {tier}'s shield bar", 5);
+        }
+    }
+}
+
+/// <summary>
 /// Its animations follow the game's speed: Spawn lasts as long by the game's clock on fast forward as at normal speed
 /// (#38). And damage too small to see in one frame still makes it flinch (#43)
 /// </summary>
