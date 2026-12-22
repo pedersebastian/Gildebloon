@@ -6,8 +6,6 @@ using BTD_Mod_Helper;
 using Il2CppAssets.Scripts.Simulation;
 using Il2CppAssets.Scripts.Simulation.Bloons;
 using Il2CppAssets.Scripts.Simulation.Towers;
-using Il2CppAssets.Scripts.Simulation.Track;
-using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 
 namespace GildebloonMod;
 
@@ -22,13 +20,11 @@ namespace GildebloonMod;
 /// <item><b>Tax Collectors</b> that leak steal cash instead of lives.</item>
 /// <item><b>Payout</b>: when it is beaten the player gets the Vault back, with a fifth more outside CHIMPS.</item>
 /// </list>
-/// Everything is timed in simulation frames, so fast forward plays out the same. Taking cash with the simulation's
-/// own RemoveCash doesn't count as cash spent for Least Cash.
+/// Everything is timed in simulation frames (<see cref="BossTimer"/>), so fast forward plays out the same. Taking cash
+/// with the simulation's own RemoveCash doesn't count as cash spent for Least Cash.
 /// </summary>
 public static class GildebloonBrain
 {
-    public const int FramesPerSecond = 60;
-
     /// <summary>Seconds between thefts</summary>
     public const int TollSeconds = 6;
 
@@ -124,17 +120,21 @@ public static class GildebloonBrain
         public bool Elite;
         public int Tier;
         public double Stolen;
-        public long NextToll;
-        public long LastHit;
-        public long NextInterest;
-        public float Health;
+        public readonly BossTimer Toll = new();
+        public readonly BossTimer Interest = new();
+
+        /// <summary>Started over by every hit; Interest comes only once it is due</summary>
+        public readonly BossTimer Quiet = new();
+
+        /// <summary>Runs after a dash, until it can dash again</summary>
+        public readonly BossTimer DashCooldown = new();
         public float Armour;
-        public int Skulls;
-        public readonly Queue<(long Frame, float Damage)> Hits = new();
-        public long NextDash;
+
+        /// <summary>It went past a skull this frame (<see cref="SkullReached"/>): the Repossession is still to come</summary>
+        public bool AtSkull;
 
         /// <summary>When the shield goes if it isn't broken, how much it had, and how far it had come last frame</summary>
-        public long ShieldUntil;
+        public readonly BossTimer Shield = new();
         public float ShieldMax;
         public float Distance;
     }
@@ -144,17 +144,24 @@ public static class GildebloonBrain
 
     private static Vault? vault;
 
-    /// <summary>The simulation frame last run</summary>
+    /// <summary>The simulation frame last run, for the HUD, which asks between frames</summary>
     private static long lastFrame;
 
-    private static readonly List<(Tower Tower, long Until, bool Farm)> Seized = new();
+    /// <summary>The towers it holds now and for how long. CBC does the freezing (<see cref="Hold"/>)</summary>
+    private static readonly List<(Tower Tower, BossTimer Time, bool Farm)> Seized = new();
+
+    /// <summary>
+    /// How many frames at a time CBC is asked to hold a seized tower. CBC lets go only when the time is up or the match ends,
+    /// but the towers go free as soon as Gildebloon is beaten, so the hold is short and made longer every frame.
+    /// </summary>
+    private const int HoldFrames = 2;
 
     /// <summary>How much of the shield is left, 0-1, or 0 without one; for the HUD</summary>
     public static float ShieldLeft => vault is {ShieldMax: > 0} current ? Math.Clamp(current.Armour / current.ShieldMax, 0, 1) : 0;
 
     /// <summary>The seconds until the shield goes, or 0; for the HUD</summary>
     public static float ShieldSecondsLeft =>
-        vault is {Armour: > 0} current ? Math.Max(0, (current.ShieldUntil - lastFrame) / (float) FramesPerSecond) : 0;
+        vault is {Armour: > 0} current ? current.Shield.SecondsLeft(lastFrame) : 0;
 
     /// <summary>What the Gildebloon alive has stolen and not paid back yet, or 0</summary>
     public static double Stolen => vault?.Stolen ?? 0;
@@ -185,7 +192,7 @@ public static class GildebloonBrain
 
     /// <summary>The towers seized now, the seconds they have left, and whether each is a Banana Farm</summary>
     public static List<(Tower Tower, float SecondsLeft, bool Farm)> SeizedNow() =>
-        Seized.Select(entry => (entry.Tower, Math.Max(0, (entry.Until - lastFrame) / (float) FramesPerSecond), entry.Farm)).ToList();
+        Seized.Select(entry => (entry.Tower, entry.Time.SecondsLeft(lastFrame), entry.Farm)).ToList();
 
     /// <summary>A Gildebloon took cash, or paid it back (a negative amount); the HUD shows it</summary>
     public static event Action<double>? CashTaken;
@@ -219,10 +226,9 @@ public static class GildebloonBrain
         TotalStolen = total;
     }
 
-    /// <summary>Forgets the last match; a new or restarted match starts here</summary>
+    /// <summary>Forgets the last match; a new or restarted match starts here. CBC lets the seized towers go itself</summary>
     public static void Reset()
     {
-        foreach (var (tower, _, _) in Seized) Release(tower);
         Seized.Clear();
         vault = null;
         resumed = null;
@@ -234,85 +240,79 @@ public static class GildebloonBrain
     /// <summary>Runs one simulation frame</summary>
     public static void Tick(BossTickContext context)
     {
-        var manager = context.Manager;
-        var sim = manager.sim;
-        if (sim == null) return;
-        var frame = (long) sim.time.elapsed;
+        if (context.Sim is not { } sim) return;
+        var frame = context.Frame;
         lastFrame = frame;
 
-        ReleaseSeized(frame);
-
-        var boss = manager.CurrentBoss;
-        var id = boss?.bloonModel?.id;
-        if (boss == null || !Gildebloon.IsGildebloon(id))
+        if (context.OwnBoss is not { } boss)
         {
             if (vault != null) Gone(sim, context);
             return;
         }
 
-        if (vault == null || vault.BossId != id) vault = Start(boss, frame);
+        if (vault == null || vault.BossId != boss.bloonModel.id) vault = Start(boss, frame);
         var current = vault;
+        Hold(context);
 
         // Anything that took health or shield counts as a hit
         var armour = Armour(boss);
-        if (boss.health < current.Health || armour < current.Armour) current.LastHit = frame;
-        if (boss.health < current.Health) current.Hits.Enqueue((frame, current.Health - boss.health));
-        current.Health = boss.health;
+        if (context.HealthLost > 0 || armour < current.Armour) current.Quiet.Start(frame, InterestQuietSeconds);
         current.Armour = armour;
         Shielded(boss, current, frame);
-        Skittish(boss, current, frame);
+        Skittish(context, boss, current);
         current.Distance = boss.DistanceTraveled;
 
-        if (frame >= current.NextToll)
+        if (current.Toll.Every(frame, TollSeconds))
         {
-            current.NextToll = frame + TollSeconds * FramesPerSecond;
             Steal(sim, boss, current, Cash(sim) * (current.Elite ? EliteTollShare : TollShare), 0);
         }
 
         // Not in CHIMPS, where the Payout is only what it took: Interest there would be cash from nothing (#3)
-        if (current.Elite && !context.IsChimps && frame >= current.NextInterest)
+        if (current.Elite && !context.IsChimps && current.Interest.Every(frame, 1) && current.Quiet.IsDue(frame) && current.Stolen > 0)
         {
-            current.NextInterest = frame + FramesPerSecond;
-            if (frame - current.LastHit >= InterestQuietSeconds * FramesPerSecond && current.Stolen > 0)
-            {
-                var interest = Math.Floor(current.Stolen * InterestShare);
-                current.Stolen += interest;
-                if (interest > 0) Tell(InterestAdded, interest);
-            }
+            var interest = Math.Floor(current.Stolen * InterestShare);
+            current.Stolen += interest;
+            if (interest > 0) Tell(InterestAdded, interest);
         }
 
-        var skulls = SkullsPassed(boss);
-        if (skulls > current.Skulls)
+        if (current.AtSkull)
         {
-            current.Skulls = skulls;
+            current.AtSkull = false;
             var before = current.Stolen;
             Steal(sim, boss, current, Cash(sim) * (current.Elite ? EliteSkullShare : SkullShare),
                 current.Elite ? EliteSkullShield : SkullShield);
             if (Armour(boss) > 0)
             {
                 // counted from when it can be hurt again, after the skull's moment of invulnerability
-                current.ShieldUntil = frame + (long) ((Gildebloon.SkullSeconds + (current.Elite ? EliteShieldSeconds : ShieldSeconds)) * FramesPerSecond);
+                current.Shield.Start(frame, Gildebloon.SkullSeconds + (current.Elite ? EliteShieldSeconds : ShieldSeconds));
                 current.ShieldMax = Armour(boss);
             }
             var radius = SeizeRadiusFor(current.Tier);
-            var (frozen, farms) = Repossess(sim, boss, frame, radius);
+            var (frozen, farms) = Repossess(context, boss, radius);
             Tell(Repossessed, new Repossession(current.Stolen - before, frozen, farms, radius, boss));
         }
+    }
+
+    /// <summary>
+    /// It went past a skull. CBC tells this before the frame's <see cref="Tick"/>, which does the Repossession after a dash:
+    /// a big hit can do both, and the towers seized are the ones near where it dashed to.
+    /// </summary>
+    public static void SkullReached()
+    {
+        if (vault != null) vault.AtSkull = true;
     }
 
     /// <summary>
     /// Skittish: losing <see cref="Gildebloon.SkittishShare"/> of its health within <see cref="Gildebloon.SkittishSeconds"/>
     /// makes it dash <see cref="Gildebloon.DashDistance"/> ahead along the track, not again for a few seconds
     /// </summary>
-    private static void Skittish(Bloon boss, Vault current, long frame)
+    private static void Skittish(BossTickContext context, Bloon boss, Vault current)
     {
-        var window = (long) (Gildebloon.SkittishSeconds * FramesPerSecond);
-        while (current.Hits.Count > 0 && frame - current.Hits.Peek().Frame > window) current.Hits.Dequeue();
-        if (frame < current.NextDash || boss.health <= 0) return;
-        if (current.Hits.Sum(hit => hit.Damage) < boss.bloonModel.maxHealth * Gildebloon.SkittishShare) return;
+        if (current.DashCooldown.SecondsLeft(context.Frame) > 0 || boss.health <= 0) return;
+        if (context.DamageShareInLast(Gildebloon.SkittishSeconds) < Gildebloon.SkittishShare) return;
 
-        current.Hits.Clear();
-        current.NextDash = frame + (long) (Gildebloon.DashCooldownSeconds * FramesPerSecond);
+        // Longer than the time the hits are counted over, so the hits of one dash don't make the next
+        current.DashCooldown.Start(context.Frame, Gildebloon.DashCooldownSeconds);
         boss.SetPath(boss.path, boss.DistanceTraveled + Gildebloon.DashDistance, true);
         Dashes++;
     }
@@ -324,7 +324,7 @@ public static class GildebloonBrain
     private static void Shielded(Bloon boss, Vault current, long frame)
     {
         if (current.Armour <= 0) return;
-        if (frame >= current.ShieldUntil)
+        if (current.Shield.IsDue(frame))
         {
             ClearShield(boss);
             current.Armour = Armour(boss);
@@ -356,13 +356,16 @@ public static class GildebloonBrain
         var stolen = resumed is { } saved && saved.Tier == tier ? saved.Stolen : Math.Floor(armour / factor);
         resumed = null;
         ModHelper.Msg<ModMain>($"{id} arrives{(armour > 0 ? $" with {armour} shield" : "")}");
-        return new Vault
+        var started = new Vault
         {
             BossId = id, Elite = elite, Tier = tier, Stolen = stolen,
-            NextToll = frame + TollSeconds * FramesPerSecond, NextInterest = frame + FramesPerSecond, LastHit = frame,
-            Health = boss.health, Armour = armour, Skulls = SkullsPassed(boss), Distance = boss.DistanceTraveled,
-            ShieldMax = armour, ShieldUntil = frame + (long) ((elite ? EliteShieldSeconds : ShieldSeconds) * FramesPerSecond)
+            Armour = armour, Distance = boss.DistanceTraveled, ShieldMax = armour
         };
+        started.Toll.Start(frame, TollSeconds);
+        started.Interest.Start(frame, 1);
+        started.Quiet.Start(frame, InterestQuietSeconds);
+        started.Shield.Start(frame, elite ? EliteShieldSeconds : ShieldSeconds);
+        return started;
     }
 
     /// <summary>
@@ -372,7 +375,7 @@ public static class GildebloonBrain
     {
         var gone = vault!;
         vault = null;
-        foreach (var (tower, _, _) in Seized) Release(tower);
+        // No longer held, so CBC lets them go
         Seized.Clear();
         if (context.HighestDefeatedTier < gone.Tier || gone.Stolen <= 0) return;
 
@@ -431,23 +434,18 @@ public static class GildebloonBrain
     private static bool toldFailure;
 
     /// <summary>A Tax Collector leaked: it takes a share of the cash, into the Vault if Gildebloon is still alive</summary>
-    public static void CollectorLeaked(Bloon collector)
+    public static void CollectorLeaked(OwnedBloonContext context)
     {
-        var sim = collector.Sim;
-        if (sim == null) return;
+        if (context.Sim is not { } sim) return;
 
-        var share = Gildebloon.CollectorKind(collector.bloonModel.id)?.Share ?? CollectorShare;
+        var share = Gildebloon.CollectorKind(context.Bloon.bloonModel.id)?.Share ?? CollectorShare;
         var amount = Math.Floor(Cash(sim) * share);
         if (amount <= 0) return;
 
         sim.RemoveCash(amount, Simulation.CashType.Normal, CashIndex, Simulation.CashSource.Normal);
         TotalStolen += amount;
         Tell(CashTaken, amount);
-        var boss = InGame.instance?.bridge?.Simulation?.map?.spawner?.bossBloonManager?.CurrentBoss;
-        if (vault != null && boss != null)
-        {
-            vault.Stolen += amount;
-        }
+        if (vault != null && context.CurrentBoss != null) vault.Stolen += amount;
         ModHelper.Msg<ModMain>($"A Tax Collector leaked and took ${amount}");
     }
 
@@ -486,62 +484,48 @@ public static class GildebloonBrain
         current.Armour = Armour(boss);
     }
 
-    /// <summary>How many of its skulls the boss has passed, from its health</summary>
-    private static int SkullsPassed(Bloon boss)
-    {
-        var skulls = ModCustomBoss.SkullsOf(boss.bloonModel);
-        if (skulls == null || boss.bloonModel.maxHealth <= 0) return 0;
-        var share = boss.health / (double) boss.bloonModel.maxHealth;
-        return skulls.Count(skull => share <= skull);
-    }
-
     /// <summary>Seizes the towers near the boss</summary>
     /// <returns>How many towers it froze, and how many Banana Farms it locked</returns>
-    private static (int Frozen, int Farms) Repossess(Simulation sim, Bloon boss, long frame, float radius)
+    private static (int Frozen, int Farms) Repossess(BossTickContext context, Bloon boss, float radius)
     {
-        var position = boss.Position;
         var farms = 0;
         var others = 0;
-        foreach (var tower in BTD_Mod_Helper.Extensions.Il2CppGenericIEnumerableExt.ToList(sim.towerManager.GetTowers()))
+        foreach (var tower in context.TowersNear(boss, radius))
         {
-            if (tower == null || tower.IsDestroyed || Seized.Any(entry => entry.Tower.Pointer == tower.Pointer)) continue;
-            var dx = tower.Position.X - position.X;
-            var dy = tower.Position.Y - position.Y;
-            if (dx * dx + dy * dy > radius * radius) continue;
+            // One it holds already goes free when it would have
+            if (Seized.Any(entry => entry.Tower.Pointer == tower.Pointer)) continue;
 
             var farm = tower.towerModel?.baseId == FarmBaseId;
-            tower.SetAttackingDisabled(true);
-            if (farm) tower.SetSellingBlocked(true);
-            Seized.Add((tower, frame + (farm ? SeizeSeconds : FreezeSeconds) * FramesPerSecond, farm));
+            var time = new BossTimer();
+            time.Start(context.Frame, farm ? SeizeSeconds : FreezeSeconds);
+            Seized.Add((tower, time, farm));
             if (farm) farms++;
             else others++;
         }
 
+        Hold(context);
         ModHelper.Msg<ModMain>($"{boss.bloonModel.id} reached a skull: {farms} Banana Farms seized, {others} towers frozen within {radius}");
         return (others, farms);
     }
 
-    private static void ReleaseSeized(long frame)
+    /// <summary>
+    /// Keeps the seized towers from attacking, and the Banana Farms from being sold, for <see cref="HoldFrames"/> more, and
+    /// drops the ones whose time is up. Called every frame while Gildebloon is alive.
+    /// </summary>
+    private static void Hold(BossTickContext context)
     {
         for (var i = Seized.Count - 1; i >= 0; i--)
         {
-            if (frame < Seized[i].Until) continue;
-            Release(Seized[i].Tower);
-            Seized.RemoveAt(i);
-        }
-    }
+            var (tower, time, farm) = Seized[i];
+            if (time.IsDue(context.Frame))
+            {
+                Seized.RemoveAt(i);
+                continue;
+            }
 
-    private static void Release(Tower tower)
-    {
-        try
-        {
-            if (tower.IsDestroyed) return;
-            tower.SetAttackingDisabled(false);
-            tower.SetSellingBlocked(false);
-        }
-        catch (Exception)
-        {
-            // The tower went with the match
+            var seconds = Math.Min(HoldFrames, time.DueFrame - context.Frame) / (float) BossTimer.FramesPerSecond;
+            context.Freeze(tower, seconds);
+            if (farm) context.LockSelling(tower, seconds);
         }
     }
 }

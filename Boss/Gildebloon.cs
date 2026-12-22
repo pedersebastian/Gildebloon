@@ -162,10 +162,11 @@ public static class Gildebloon
     /// The towers of a match that has Gildebloon in it: Tarnish for the acid towers and the guard against the towers that
     /// make cash. Only the match's own model, never the game's (#11). Safe to call again.
     /// </summary>
-    public static void ChangeMatch(GameModel gameModel)
+    public static void ChangeMatch(BossModelContext context)
     {
-        AddTarnish(gameModel);
-        AddCashResistance(gameModel);
+        // Every attack of the acid towers, at every upgrade, does more damage to bloons with Gildebloon's tag
+        context.AddDamageModifierForTag(tower => System.Array.IndexOf(AcidTowers, tower.baseId) >= 0, Tarnish, Tag, AcidDamage);
+        AddCashResistance(context);
     }
 
     /// <summary>Whether a tower model's attacks have Tarnish (<see cref="ChangeMatch"/>), for tests</summary>
@@ -306,52 +307,19 @@ public static class Gildebloon
         tower.baseId == "MonkeyVillage" && tower.HasBehavior<Il2CppAssets.Scripts.Models.Towers.Behaviors.CashIncreaseModel>();
 
     /// <summary>See <see cref="CashTowerDamage"/>. Safe to call again.</summary>
-    private static void AddCashResistance(GameModel gameModel)
+    private static void AddCashResistance(BossModelContext context)
     {
-        foreach (var tower in gameModel.towers)
+        context.AddDamageModifierForTag(tower => !IsMonkeyTown(tower) && MakesCash(tower), CashResistance, Tag, CashTowerDamage);
+
+        // The towers in a Monkey Town's reach do less to Gildebloon; one Monkey Town's is enough (unique)
+        foreach (var town in context.Towers(IsMonkeyTown))
         {
-            if (IsMonkeyTown(tower))
-            {
-                if (tower.GetBehaviors<Il2CppAssets.Scripts.Models.Towers.Behaviors.DamageModifierSupportModel>().Any(model => model.name.EndsWith(CashResistance)))
-                    continue;
-                // the towers in its reach do less to Gildebloon; one Monkey Town's is enough (unique)
-                tower.AddBehavior(new Il2CppAssets.Scripts.Models.Towers.Behaviors.DamageModifierSupportModel(CashResistance, true,
-                    CashResistance, new Il2CppReferenceArray<Il2CppAssets.Scripts.Models.Towers.TowerFilters.TowerFilterModel>(0), false,
-                    new Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModifierForTagModel(CashResistance, Tag, CashTowerDamage, 0, false, true, false),
-                    false, 0, false));
+            if (town.GetBehaviors<Il2CppAssets.Scripts.Models.Towers.Behaviors.DamageModifierSupportModel>().Any(model => model.name.EndsWith(CashResistance)))
                 continue;
-            }
-
-            if (!MakesCash(tower)) continue;
-            foreach (var projectile in tower.GetDescendants<Il2CppAssets.Scripts.Models.Towers.Projectiles.ProjectileModel>().ToList())
-            {
-                if (!projectile.HasBehavior<Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModel>()) continue;
-                if (projectile.GetBehaviors<Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModifierForTagModel>()
-                    .Any(modifier => modifier.name.EndsWith(CashResistance))) continue;
-                projectile.AddBehavior(new Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModifierForTagModel(
-                    CashResistance, Tag, CashTowerDamage, 0, false, true, false));
-            }
-        }
-    }
-
-    /// <summary>
-    /// Tarnish: every attack of the acid towers (<see cref="AcidTowers"/>), at every upgrade, does
-    /// <see cref="AcidDamage"/> times its damage to bloons with Gildebloon's tag. Applied in <see cref="ChangeMatch"/>.
-    /// Safe to call again.
-    /// </summary>
-    private static void AddTarnish(GameModel gameModel)
-    {
-        foreach (var tower in gameModel.towers)
-        {
-            if (System.Array.IndexOf(AcidTowers, tower.baseId) < 0) continue;
-            foreach (var projectile in tower.GetDescendants<Il2CppAssets.Scripts.Models.Towers.Projectiles.ProjectileModel>().ToList())
-            {
-                if (!projectile.HasBehavior<Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModel>()) continue;
-                if (projectile.GetBehaviors<Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModifierForTagModel>()
-                    .Any(modifier => modifier.name.EndsWith(Tarnish))) continue;
-                projectile.AddBehavior(new Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModifierForTagModel(
-                    Tarnish, Tag, AcidDamage, 0, false, true, false));
-            }
+            town.AddBehavior(new Il2CppAssets.Scripts.Models.Towers.Behaviors.DamageModifierSupportModel(CashResistance, true,
+                CashResistance, new Il2CppReferenceArray<Il2CppAssets.Scripts.Models.Towers.TowerFilters.TowerFilterModel>(0), false,
+                new Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModifierForTagModel(CashResistance, Tag, CashTowerDamage, 0, false, true, false),
+                false, 0, false));
         }
     }
 

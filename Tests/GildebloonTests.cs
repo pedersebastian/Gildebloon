@@ -864,7 +864,7 @@ public class GildebloonShieldTimeTest : GildebloonTest
         Assert(left > full - 2 && left <= full + 0.05f, $"The skull and its shield last {full} s: {left:0.0} s left when seen");
 
         yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) <= 0, "The shield running out", 30);
-        var lasted = (bridge.Simulation.time.elapsed - shieldAt) / (float) GildebloonBrain.FramesPerSecond;
+        var lasted = (bridge.Simulation.time.elapsed - shieldAt) / (float) BossTimer.FramesPerSecond;
         Log($"the shield lasted {lasted:0.0} s; last animation {GildebloonLook.LastAnimation}");
         Assert(Math.Abs(lasted - left) <= 0.5f, $"It lasted the {left:0.0} s it had left: {lasted:0.0}");
         yield return WaitFor(() => GildebloonLook.LastAnimation == "VaultBreak", "VaultBreak as it goes", 3);
@@ -875,6 +875,64 @@ public class GildebloonShieldTimeTest : GildebloonTest
         yield return new WaitForSecondsRealtime(0.5f);
         var speed = (boss.DistanceTraveled - from) / System.Math.Max(1, bridge.Simulation.time.elapsed - frames);
         Assert(speed > boss.bloonModel.speedFrames * 0.85f, $"Its own speed without the shield: {speed} per frame of {boss.bloonModel.speedFrames}");
+        yield return ToMainMenu();
+    }
+}
+
+/// <summary>
+/// The towers seized at a skull (#25): held in every frame until their time is up, a Dart Monkey for
+/// <see cref="GildebloonBrain.FreezeSeconds"/> and a Banana Farm, which can't be sold either, for
+/// <see cref="GildebloonBrain.SeizeSeconds"/>, and then free while Gildebloon is still there
+/// </summary>
+[FullSuiteOnly("waits until the seized towers are free again")]
+public class GildebloonHoldTimeTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
+        var dcm = WeakBossDcm();
+        dcm.bloonModifiers.healthMultipliers.boss = 30;
+        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return UntilBossArrives();
+        var bridge = InGame.instance.bridge;
+        var towers = bridge.Simulation.towerManager;
+        var boss = bridge.Simulation.map.spawner.bossBloonManager.CurrentBoss!;
+        var position = boss.Position;
+        var match = InGame.instance.GetGameModel();
+        // CreateTowerAt puts a tower about 60 to the left of where it is asked to (seen 2026-12-22): these end up 46 and 29 from it
+        CreateTowerAt(bridge, new Vector2(position.X + 25, position.Y + 30), match.GetTowerFromId("BananaFarm"), costOverride: 0);
+        CreateTowerAt(bridge, new Vector2(position.X + 45, position.Y - 25), match.GetTowerFromId("DartMonkey"), costOverride: 0);
+        yield return WaitFor(() => towers.GetTowersByBaseId(GildebloonBrain.FarmBaseId).ToList().Count > 0 &&
+                                   towers.GetTowersByBaseId("DartMonkey").ToList().Count > 0, "The farm and the monkey", 10);
+        var farm = towers.GetTowersByBaseId(GildebloonBrain.FarmBaseId).ToList()[0];
+        var monkey = towers.GetTowersByBaseId("DartMonkey").ToList()[0];
+        // At normal speed a frame of the test is one or two of the simulation's
+        bridge.SetFastForward(false);
+        boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
+        yield return WaitForEachFrame(() => GildebloonBrain.SeizedCount > 0, "The towers seized", 5);
+        var start = bridge.Simulation.time.elapsed;
+        // The test sees it a few simulation frames late, so it times what is left then
+        var held = GildebloonBrain.SeizedNow();
+        AssertEquals((GildebloonBrain.SeizedCount, GildebloonBrain.FrozenCount), (1, 1), "One farm locked and one tower frozen");
+
+        foreach (var (tower, isFarm, seconds) in new[] {(monkey, false, GildebloonBrain.FreezeSeconds), (farm, true, GildebloonBrain.SeizeSeconds)})
+        {
+            var name = tower.towerModel.baseId;
+            var left = held.First(entry => entry.Farm == isFarm).SecondsLeft;
+            Assert(left > seconds - 1 && left <= seconds, $"The {name} is held for {seconds} s: {left:0.00} s left when seen");
+            float Passed() => (bridge.Simulation.time.elapsed - start) / (float) BossTimer.FramesPerSecond;
+            yield return WaitForEachFrame(() =>
+            {
+                if (!tower.IsAttackingDisabled) return true;
+                AssertEquals(tower.IsSellingBlocked, isFarm, $"Whether the {name} can't be sold after {Passed():0.0} s");
+                return false;
+            }, $"The {name} going free", seconds + 10);
+            Log($"the {name} was held for {Passed():0.00} s of the {left:0.00} it had left");
+            Assert(Math.Abs(Passed() - left) <= 0.25f, $"The {name} was held for the {left:0.00} s it had left: {Passed():0.00}");
+            Assert(!tower.IsSellingBlocked, $"The {name} can be sold again");
+        }
+        Assert(!boss.IsDestroyed, "Gildebloon is still there");
+        AssertEquals(GildebloonBrain.SeizedCount + GildebloonBrain.FrozenCount, 0, "Nothing is seized any more");
         yield return ToMainMenu();
     }
 }
@@ -1297,6 +1355,62 @@ public class GildebloonChimpsPayoutTest : GildebloonTest
 public class GildebloonEliteChimpsPayoutTest : GildebloonChimpsPayoutTest
 {
     protected override bool Elite => true;
+}
+
+/// <summary>
+/// Tiers above 5, which CBC makes from tier 5: tiers 6 and 10, normal and Elite, have Gildebloon's look, steal cash, and at
+/// a skull make the Repossession and send half of tier 5's Tax Collectors more for each tier above it (#25)
+/// </summary>
+[FullSuiteOnly("spawns tiers 6 and 10, normal and Elite")]
+public class GildebloonExtraTierTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        foreach (var elite in new[] {false, true})
+        {
+            var options = new BossOptions {Boss = Gildebloon.Boss, Elite = elite, Tiers = 10};
+            var dcm = WeakBossDcm();
+            dcm.startRules.cash = 100_000;
+            yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+            var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
+            var match = InGame.instance.GetGameModel();
+            foreach (var (tier, sent) in new[] {(6, 6), (10, 14)})
+            {
+                var id = Gildebloon.IdOf(elite, tier);
+                AssertEquals(match.GetBloon(id).GetBehavior<SpawnBloonsActionModel>()?.spawnCount, sent, $"{id}'s Tax Collectors at a skull");
+
+                manager.SpawnBoss(tier, false);
+                yield return WaitFor(() => GildebloonBrain.Active && GildebloonLook.Look != null, $"{id} and its look", 10);
+                var boss = manager.CurrentBoss!;
+                AssertEquals(boss.bloonModel.id, id, "The boss on the map");
+                AssertEquals(Gildebloon.TierOf(id), tier, $"The tier of {id}");
+                AssertEquals(Gildebloon.IsElite(id), elite, $"{id} is Elite");
+                AssertEquals(GildebloonLook.Problem, null, "The look loads");
+                Assert(!GildebloonLook.Tinted, $"{id} has its own model");
+                yield return WaitFor(() => GildebloonBrain.Stolen > 0, $"{id}'s Toll", 15);
+
+                var repossessions = GildebloonHud.Repossessions;
+                var skull = (elite ? Gildebloon.EliteSkulls : Gildebloon.Skulls)[0];
+                // Real damage: the game's skull trigger, which sends the Tax Collectors, doesn't hear SetHealth
+                boss.Damage(boss.bloonModel.maxHealth * (1 - skull + 0.01f), null, false, false, false, null, Il2Cpp.BloonProperties.None,
+                    Il2Cpp.BloonProperties.None, false, true, true, true, new Il2CppSystem.Nullable<int>());
+                yield return WaitFor(() => GildebloonHud.Repossessions > repossessions, $"{id}'s Repossession", 10);
+                Assert(GildebloonBrain.Armour(boss) > 0, $"{id} has its shield");
+                var collector = Gildebloon.CollectorFor(elite, tier);
+                var seen = new System.Collections.Generic.HashSet<IntPtr>();
+                yield return WaitForEachFrame(() =>
+                {
+                    foreach (var bloon in InGame.instance.GetBloons().Where(bloon => bloon.bloonModel.id == collector)) seen.Add(bloon.Pointer);
+                    return seen.Count >= sent;
+                }, $"{id}'s {sent} Tax Collectors, one a second", 40);
+                Log($"{id}: {boss.bloonModel.maxHealth} health, shield {GildebloonBrain.Armour(boss)}, {seen.Count} {collector}");
+
+                foreach (var bloon in InGame.instance.GetBloons().ToList()) bloon.Destroy();
+                yield return WaitFor(() => !GildebloonBrain.Active, $"{id} leaving", 5);
+            }
+            yield return ToMainMenu();
+        }
+    }
 }
 
 /// <summary>

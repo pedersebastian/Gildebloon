@@ -116,12 +116,14 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override void OnTick(BossTickContext context) => GildebloonBrain.Tick(context);
 
+    public override void OnSkull(BossSkullContext context) => GildebloonBrain.SkullReached();
+
     // The Tax Collectors: no boss skin, and a leak takes cash instead of lives
     public override IReadOnlyCollection<string> OwnedBloonIds => Gildebloon.CollectorKinds.Select(kind => kind.Id).ToArray();
 
     public override bool OnOwnedBloonLeaked(OwnedBloonContext context)
     {
-        GildebloonBrain.CollectorLeaked(context.Bloon);
+        GildebloonBrain.CollectorLeaked(context);
         return true;
     }
 
@@ -129,5 +131,5 @@ public sealed class GildebloonBoss : ModCustomBoss
     public override int AddToGameModel(GameModel gameModel) => Gildebloon.Register(gameModel);
 
     // Tarnish and the guard against cash change the towers of a match with Gildebloon in it, and of no other (#11)
-    public override void ChangeMatchModel(BossModelContext context) => Gildebloon.ChangeMatch(context.GameModel);
+    public override void ChangeMatchModel(BossModelContext context) => Gildebloon.ChangeMatch(context);
 }

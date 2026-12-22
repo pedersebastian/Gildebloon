@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod's icon is Gildebloon itself instead of the one that came with the mod template, and the README says which
   game it is for and that it is fan-made (#6).
 - The version is 0.1.0, the first release.
+- Its timers, hits, skulls, seized towers and damage changes use Custom Boss Challenge 2.18.0's boss API instead of code
+  of its own; it plays as before (#25).
+- An in-game test plays tiers 6 and 10, normal and Elite: look, Toll, Repossession and the number of Tax Collectors,
+  which grows by half of tier 5's for each tier above it (#25).
+- An in-game test checks that towers seized at a skull are held until their time is up, and then free (#25).
 
 ### Fixed
 
