@@ -304,18 +304,28 @@ public static class GildebloonBrain
 
     /// <summary>
     /// Skittish: losing <see cref="Gildebloon.SkittishShare"/> of its health within <see cref="Gildebloon.SkittishSeconds"/>
-    /// makes it dash <see cref="Gildebloon.DashDistance"/> ahead along the track, not again for a few seconds
+    /// makes it dash <see cref="Gildebloon.DashDistance"/> ahead along the track, not again for a few seconds, and never
+    /// out of the exit (#46)
     /// </summary>
     private static void Skittish(BossTickContext context, Bloon boss, Vault current)
     {
         if (current.DashCooldown.SecondsLeft(context.Frame) > 0 || boss.health <= 0) return;
         if (context.DamageShareInLast(Gildebloon.SkittishSeconds) < Gildebloon.SkittishShare) return;
 
+        var ahead = Math.Min(Gildebloon.DashDistance, ExitOf(boss) - Gildebloon.DashStopsBefore - boss.DistanceTraveled);
+        if (ahead < Gildebloon.ShortestDash) return;
+
         // Longer than the time the hits are counted over, so the hits of one dash don't make the next
         current.DashCooldown.Start(context.Frame, Gildebloon.DashCooldownSeconds);
-        boss.SetPath(boss.path, boss.DistanceTraveled + Gildebloon.DashDistance, true);
+        boss.SetPath(boss.path, boss.DistanceTraveled + ahead, true);
         Dashes++;
     }
+
+    /// <summary>
+    /// How far along the track a boss leaks: its radius past the path's <c>leakDist</c>, well before the path's end
+    /// (measured on six maps in 58.2: right within 2 units on each, and 65 to 158 before the end)
+    /// </summary>
+    internal static float ExitOf(Bloon boss) => boss.path.leakDist + boss.bloonModel.radius;
 
     /// <summary>
     /// While the shield is up it moves at <see cref="ShieldedSpeed"/>: what it moved this frame is cut back. When its

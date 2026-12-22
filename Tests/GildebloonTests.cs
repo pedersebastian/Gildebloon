@@ -1072,6 +1072,58 @@ public class GildebloonOverlayTest : GildebloonTest
 }
 
 /// <summary>
+/// Skittish: a big hit makes Gildebloon dash ahead, but never out of the exit, which a boss leaves by well before the end
+/// of the path (#46): near it the dash is shorter, and at it there is none. On two maps with their exits at different places.
+/// </summary>
+[FullSuiteOnly("hits it on two maps, and lets it leak")]
+public class GildebloonSkittishTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        foreach (var map in new[] {"MonkeyMeadow", "Cornfield"})
+        {
+            foreach (var (before, dash) in new[] {(400f, Gildebloon.DashDistance), (60f, 30f), (20f, 0f)})
+            {
+                var dcm = WeakBossDcm();
+                dcm.map = map;
+                dcm.bloonModifiers.healthMultipliers.boss = 1;
+                dcm.bloonModifiers.bossSpeedMultiplier = 0.1f;
+                yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+                var sim = InGame.instance.bridge.Simulation;
+                var manager = sim.map.spawner.bossBloonManager;
+                manager.SpawnBoss(1, false);
+                yield return WaitFor(() => GildebloonBrain.Active, "Gildebloon", 10);
+                var boss = manager.CurrentBoss!;
+                var exit = GildebloonBrain.ExitOf(boss);
+                boss.SetPath(boss.path, exit - before, true);
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert(!boss.IsDestroyed, $"It is on the map {before} before the exit");
+
+                var (at, dashes) = (boss.DistanceTraveled, GildebloonBrain.Dashes);
+                boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.87f));
+                yield return new WaitForSecondsRealtime(0.7f);
+                Assert(!boss.IsDestroyed && !sim.GameOver, $"{map}: hit {before} before the exit it is still on the map");
+                var moved = boss.DistanceTraveled - at;
+                Log($"{map}: hit at {at:0.0}, {exit - at:0.0} before the exit, it moved {moved:0.0}");
+                AssertEquals(GildebloonBrain.Dashes - dashes, dash > 0 ? 1 : 0, $"{map}: dashes {before} before the exit");
+                Assert(Math.Abs(moved - dash) < 8, $"{map}: hit {before} before the exit it moves about {dash}: {moved:0.0}");
+
+                if (dash == 0)
+                {
+                    // Where it leaks: the exit is where the brain thinks it is
+                    boss.SetPath(boss.path, exit - 4, true);
+                    yield return new WaitForSecondsRealtime(0.2f);
+                    Assert(!boss.IsDestroyed, $"{map}: 4 before the exit it is still on the map");
+                    boss.SetPath(boss.path, exit + 4, true);
+                    yield return WaitFor(() => boss.IsDestroyed || sim.GameOver, $"{map}: past the exit it leaks", 3);
+                }
+                yield return ToMainMenu();
+            }
+        }
+    }
+}
+
+/// <summary>
 /// What Gildebloon puts on the map keeps up with changes: the gold outline of a seized Banana Farm that is upgraded, which
 /// gives it a new display (#45), and the glow round the screen when the window gets another shape (#50)
 /// </summary>
