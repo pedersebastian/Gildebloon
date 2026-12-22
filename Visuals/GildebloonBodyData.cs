@@ -234,13 +234,19 @@ public sealed class GildebloonClipPlayer
 
     public const float BlendSeconds = 0.12f;
 
+    /// <summary>
+    /// The least time between two Interest animations. The Vault earns it every second, more often than the animation is
+    /// long (#49); every 4 it comes once between two Tolls, which are 6 apart, and is over before the next
+    /// </summary>
+    public const float InterestSeconds = 4;
+
     /// <summary>The loop under the animations at a share of health: Idle, then the three damage states</summary>
     public static string BaseFor(float share) =>
         share <= 0.10f ? "Damaged10" : share <= 0.33f ? "Damaged33" : share <= 0.66f ? "Damaged66" : "Idle";
 
     private readonly GildebloonBodyData data;
     private GildebloonBodyData.Clip? baseClip, clip, from;
-    private float baseTime, time, fromTime, blend = BlendSeconds;
+    private float baseTime, time, fromTime, blend = BlendSeconds, sinceInterest = InterestSeconds;
     private string? queued;
 
     public GildebloonClipPlayer(GildebloonBodyData data, string baseClip = "Idle")
@@ -274,12 +280,27 @@ public sealed class GildebloonClipPlayer
         if (!data.Clips.TryGetValue(name, out var next)) return false;
         if (clip != null && Rank(name) < Rank(clip.Name)) return false;
         if (clip != null && Final.Contains(clip.Name) && !Final.Contains(name)) return false;
+        // An idle that waited was for the one cut off: no smug look as the shield shatters in the middle of a Toll
+        if (queued != null && Rank(queued) <= Rank("IdleSmug")) queued = null;
+        Begin(next);
+        return true;
+    }
+
+    private void Begin(GildebloonBodyData.Clip next)
+    {
         StartBlend(clip ?? baseClip, clip != null ? time : baseTime);
         clip = next;
         time = 0;
         // What waited for the animation before it doesn't come after its end (#37); a Payout is queued after Death starts
-        if (Final.Contains(name)) queued = null;
-        LastPlayed = name;
+        if (Final.Contains(next.Name)) queued = null;
+        LastPlayed = next.Name;
+    }
+
+    /// <summary>Plays Interest when nothing else plays, and not again at once: it never cuts anything off (#49)</summary>
+    public bool PlayInterest()
+    {
+        if (clip != null || sinceInterest < InterestSeconds || !Play("Interest")) return false;
+        sinceInterest = 0;
         return true;
     }
 
@@ -296,16 +317,20 @@ public sealed class GildebloonClipPlayer
         baseTime += seconds;
         blend += seconds;
         fromTime += seconds;
+        sinceInterest += seconds;
         if (clip == null) return;
         time += seconds;
         if (time < clip.Seconds) return;
         if (queued != null)
         {
-            var next = queued;
+            // The one playing is done, so the one that waited follows on from it also when it matters less (#49)
+            var name = queued;
             queued = null;
-            if (Final.Contains(clip.Name)) clip = null; // the queued one follows on from it
-            Play(next);
-            return;
+            if (data.Clips.TryGetValue(name, out var next))
+            {
+                Begin(next);
+                return;
+            }
         }
 
         if (Final.Contains(clip.Name))
@@ -340,5 +365,29 @@ public sealed class GildebloonClipPlayer
         from = source;
         fromTime = sourceTime;
         blend = 0;
+    }
+}
+
+/// <summary>
+/// When a drop in health shows as a hit: once it has lost <see cref="Share"/> since the last hit shown, over however
+/// many frames (#43: a tier 5 seldom loses that much in one), and at most every <see cref="Seconds"/>
+/// </summary>
+public sealed class GildebloonHits
+{
+    public const float Share = 0.002f, Seconds = 0.4f;
+
+    private float share = 1, last = -100;
+
+    /// <summary>The share of its health it has when its look comes, which is no hit</summary>
+    public void Start(float now) => share = now;
+
+    /// <summary>Whether a hit shows now, with this share of its health left at this time</summary>
+    public bool Shows(float now, float time)
+    {
+        if (now > share) share = now;
+        if (now >= share - Share || time - last <= Seconds) return false;
+        share = now;
+        last = time;
+        return true;
     }
 }

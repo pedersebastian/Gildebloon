@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CustomBossChallenge.Visuals;
@@ -141,6 +142,99 @@ public class GildebloonBodyTests
         later.Advance(body.Clips["Death"].Seconds + 2);
         later.Queue("Payout");
         Assert.Equal("Payout", later.Current);
+    }
+
+    /// <summary>What waits plays when the one before it is done, also when it matters less (#49)</summary>
+    [Theory]
+    [InlineData("Toll", "IdleSmug")]
+    [InlineData("Repossession", "Dispatch")]
+    public void WhatWaitsPlaysAfterwards(string first, string then)
+    {
+        var body = Body.Value;
+        var player = new GildebloonClipPlayer(body);
+        player.Play(first);
+        player.Queue(then);
+        Assert.Equal(first, player.Current);
+        player.Advance(body.Clips[first].Seconds + 0.01f);
+        Assert.Equal(then, player.Current);
+        player.Advance(body.Clips[then].Seconds + 0.01f);
+        Assert.Null(player.Current);
+    }
+
+    /// <summary>The smug look is for the Toll before it: it goes when something cuts the Toll off</summary>
+    [Fact]
+    public void AnIdleThatWaitsGoesWithTheAnimationBeforeIt()
+    {
+        var body = Body.Value;
+        var player = new GildebloonClipPlayer(body);
+        player.Play("Toll");
+        player.Queue("IdleSmug");
+        player.Advance(0.5f);
+        Assert.True(player.Play("VaultBreak"));
+        player.Advance(body.Clips["VaultBreak"].Seconds + 0.01f);
+        Assert.Null(player.Current);
+        Assert.Equal("VaultBreak", player.LastPlayed);
+    }
+
+    /// <summary>Interest every second and a Toll every 6 s, as an Elite nothing hits: both play to their end (#49)</summary>
+    [Fact]
+    public void InterestEverySecondCutsNothingOff()
+    {
+        const int fps = 60;
+        var body = Body.Value;
+        var player = new GildebloonClipPlayer(body);
+        var played = new Dictionary<string, int>();
+        string? current = null;
+        var frames = 0;
+        for (var frame = 1; frame <= 60 * fps; frame++)
+        {
+            var started = false;
+            if (frame % (6 * fps) == 0)
+            {
+                Assert.True(player.Play("Toll"));
+                player.Queue("IdleSmug");
+                started = true;
+            }
+            if (frame % fps == 0) started |= player.PlayInterest();
+            if (started || player.Current != current)
+            {
+                if (current != null)
+                {
+                    played[current] = played.GetValueOrDefault(current) + 1;
+                    Assert.True(frames >= body.Clips[current].Seconds * fps - 2, $"{current} was cut off after {frames} frames");
+                }
+                current = player.Current;
+                frames = 0;
+            }
+            player.Advance(1f / fps);
+            frames++;
+        }
+
+        Assert.True(played["Toll"] >= 9);
+        Assert.True(played["Interest"] >= 9);
+        Assert.True(played["IdleSmug"] >= 9);
+    }
+
+    /// <summary>Damage spread over many frames shows as hits, at most every 0.4 s, and healing or no damage as none (#43)</summary>
+    [Fact]
+    public void SteadyDamageShowsAsHits()
+    {
+        var hits = new GildebloonHits();
+        hits.Start(0.9f);
+        Assert.False(hits.Shows(0.9f, 0));
+
+        // 1 % a second at 60 frames a second: far below the share in each frame
+        var shown = new List<float>();
+        for (var frame = 1; frame <= 600; frame++)
+        {
+            if (hits.Shows(0.9f - frame / 60f * 0.01f, frame / 60f)) shown.Add(frame / 60f);
+        }
+        Assert.InRange(shown.Count, 15, 25);
+        Assert.All(shown.Zip(shown.Skip(1)), pair => Assert.True(pair.Second - pair.First > GildebloonHits.Seconds));
+
+        Assert.False(hits.Shows(0.95f, 20));
+        Assert.False(hits.Shows(0.949f, 21));
+        Assert.True(hits.Shows(0.947f, 22));
     }
 
     /// <summary>What waited when it went doesn't bring it back (#37)</summary>

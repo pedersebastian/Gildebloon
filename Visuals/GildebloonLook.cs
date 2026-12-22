@@ -97,7 +97,8 @@ public static class GildebloonLook
 
         /// <summary>The body modelled in Blender, when it is the one shown (<see cref="GildebloonBody"/>)</summary>
         public GildebloonBody.Instance? Body;
-        public float HealthShare = 1, LastHitTime = -100, NextIdle, LastAcidNear = -100;
+        public float NextIdle, LastAcidNear = -100;
+        public readonly GildebloonHits Hits = new();
         public int Dashes;
         public bool Armoured;
 
@@ -453,7 +454,7 @@ public static class GildebloonLook
             look.Skulls = SkullsPassed(look.Bloon);
             look.Dashes = GildebloonBrain.Dashes;
             look.Armoured = GildebloonBrain.Armour(look.Bloon) > 0;
-            look.HealthShare = HealthShare(look.Bloon);
+            look.Hits.Start(HealthShare(look.Bloon));
             look.NextIdle = Time.time + 8;
             if (Spawned.Add(look.Bloon.Pointer)) body.Player.Play(elite ? "EliteSpawn" : "Spawn");
             return true;
@@ -617,13 +618,14 @@ public static class GildebloonLook
 
     private static void UpdateBursts()
     {
-        // A leak ends the match and the game's time stands still, but Escape still plays (#51)
+        // A leak ends the match and the game's time stands still, but Escape still plays (#51). Time.deltaTime has the
+        // speed of fast forward in it already (#38), here and in every other animation
         var over = Time.timeScale <= 0 && InGame.instance?.bridge?.Simulation?.GameOver == true;
-        var delta = over ? Time.unscaledDeltaTime : Time.deltaTime * Math.Max(1, Time.timeScale);
+        var delta = over ? Time.unscaledDeltaTime : Time.deltaTime;
         for (var i = Bursts.Count - 1; i >= 0; i--)
         {
             var look = Bursts[i];
-            look.EndAge += over ? Time.unscaledDeltaTime : Time.deltaTime;
+            look.EndAge += delta;
             var age = look.EndAge;
             if (look.Body != null && look.Look != null)
             {
@@ -819,7 +821,7 @@ public static class GildebloonLook
         }
 
         var time = Time.time;
-        var delta = Time.deltaTime * Math.Max(1, Time.timeScale);
+        var delta = Time.deltaTime;
         if (look.Dial != null) look.Dial.Rotate(0, 120 * delta, 0, Space.Self);
         if (look.Ring != null) look.Ring.Rotate(0, -45 * delta, 0, Space.Self);
 
@@ -916,14 +918,12 @@ public static class GildebloonLook
         if (AcidNear(boss)) look.LastAcidNear = time;
         var share = HealthShare(boss);
         player.SetBase(GildebloonClipPlayer.BaseFor(share));
-        if (share < look.HealthShare - 0.002f && time - look.LastHitTime > 0.4f)
+        if (look.Hits.Shows(share, time))
         {
-            look.LastHitTime = time;
             // an Alchemist's potion or a Glue Gunner's glue at it just now: the hit tarnishes the gold
             if (time - look.LastAcidNear < 0.3f && player.Play("TarnishHit")) TarnishHits++;
             else player.Play("Hit");
         }
-        look.HealthShare = share;
 
         var skulls = SkullsPassed(boss);
         if (skulls > look.Skulls)
@@ -945,17 +945,18 @@ public static class GildebloonLook
             look.Armoured = armoured;
         }
 
-        if (pendingInterest > 0)
-        {
-            pendingInterest = 0;
-            player.Play("Interest");
-        }
-
         if (pendingToll > 0)
         {
             var toll = pendingToll;
             pendingToll = 0;
             if (player.Play("Toll") && toll >= SmugToll) player.Queue("IdleSmug");
+        }
+
+        // After the Toll, which often comes in the same frame and matters more
+        if (pendingInterest > 0)
+        {
+            pendingInterest = 0;
+            player.PlayInterest();
         }
 
         // Now and then, when nothing else plays, one of its idles
@@ -966,7 +967,7 @@ public static class GildebloonLook
             look.NextIdle = time + UnityEngine.Random.Range(9f, 15f);
         }
 
-        player.Advance(Time.deltaTime * Math.Max(1, Time.timeScale));
+        player.Advance(Time.deltaTime);
         GildebloonBody.Apply(body);
     }
 

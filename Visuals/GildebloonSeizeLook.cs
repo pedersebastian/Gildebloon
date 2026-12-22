@@ -133,7 +133,7 @@ public static class GildebloonSeizeLook
                 continue;
             }
 
-            GildebloonPadlock.Update(model, 0, Time.deltaTime * Math.Max(1, Time.timeScale));
+            GildebloonPadlock.Update(model, 0, Time.deltaTime);
             if (!GildebloonPadlock.Opened(model)) continue;
             Burst(padlock.Root.transform.position);
             Object.Destroy(padlock.Root);
@@ -267,7 +267,7 @@ public static class GildebloonSeizeLook
         {
             // it sways in its own animation
             padlock.Root.transform.position = display.transform.position + Vector3.up * PadlockHeight;
-            GildebloonPadlock.Update(model, share, Time.deltaTime * Math.Max(1, Time.timeScale));
+            GildebloonPadlock.Update(model, share, Time.deltaTime);
             return;
         }
 
@@ -344,7 +344,7 @@ public static class GildebloonSeizeLook
 
     private static void UpdateCoins()
     {
-        var delta = Time.deltaTime * Math.Max(1, Time.timeScale);
+        var delta = Time.deltaTime;
         for (var i = Coins.Count - 1; i >= 0; i--)
         {
             var flying = Coins[i];
