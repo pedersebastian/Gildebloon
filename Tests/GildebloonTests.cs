@@ -574,6 +574,60 @@ public class GildebloonEndTest : GildebloonTest
 }
 
 /// <summary>
+/// Its animations follow the game's speed: Spawn lasts as long by the game's clock on fast forward as at normal speed
+/// (#38). And damage too small to see in one frame still makes it flinch (#43)
+/// </summary>
+public class GildebloonAnimationTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        var dcm = WeakBossDcm();
+        dcm.bloonModifiers.healthMultipliers.boss = 1;
+        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 2, SpawnRounds = "40,41"}));
+        var bridge = InGame.instance.bridge;
+        var manager = bridge.Simulation.map.spawner.bossBloonManager;
+        Assert(GildebloonBody.Ready, "The modelled body loaded");
+        // Its length in the body's file
+        const float spawn = 3.5f;
+        foreach (var fast in new[] {false, true})
+        {
+            bridge.SetFastForward(fast);
+            manager.SpawnBoss(fast ? 2 : 1, false);
+            yield return WaitForEachFrame(() => GildebloonLook.CurrentAnimation == "Spawn", "Spawn", 10);
+            var start = Time.time;
+            var frame = 0f;
+            while (GildebloonLook.CurrentAnimation == "Spawn")
+            {
+                if (Time.time - start > 10) Fail("Spawn didn't end");
+                frame = Math.Max(frame, Time.deltaTime);
+                yield return null;
+            }
+            var lasted = Time.time - start;
+            Log($"Spawn at speed {Time.timeScale}: {lasted:0.00} s of game time, longest frame {frame:0.00}");
+            Assert(!fast || Time.timeScale > 1, "It is on fast forward");
+            Assert(Math.Abs(lasted - spawn) <= 0.1f + 2 * frame, $"Spawn lasts {spawn} s at speed {Time.timeScale}, not {lasted:0.00}");
+            bridge.SetFastForward(false);
+            if (fast) break;
+
+            // 9 % of its health, 0.15 % a frame: before the first skull
+            var boss = manager.CurrentBoss!;
+            var hits = 0;
+            for (var i = 0; i < 60; i++)
+            {
+                boss.health -= (int) (boss.bloonModel.maxHealth * 0.0015f);
+                yield return null;
+                if (GildebloonLook.CurrentAnimation == "Hit") hits++;
+            }
+            Log($"Steady damage: Hit for {hits} of 60 frames");
+            Assert(hits > 0, "Steady damage makes it flinch");
+            boss.Destroy();
+            yield return new WaitForSecondsRealtime(1);
+        }
+        yield return ToMainMenu();
+    }
+}
+
+/// <summary>
 /// A restart takes its end away and starts none: with Gildebloon on the map, and while it still gets away after a leak.
 /// Now that the ends are on the map (#51) one left over would be seen in the new match
 /// </summary>
@@ -1010,7 +1064,7 @@ public class GildebloonShieldTimeTest : GildebloonTest
         var lasted = (bridge.Simulation.time.elapsed - shieldAt) / (float) BossTimer.FramesPerSecond;
         Log($"the shield lasted {lasted:0.0} s; last animation {GildebloonLook.LastAnimation}");
         Assert(Math.Abs(lasted - left) <= 0.5f, $"It lasted the {left:0.0} s it had left: {lasted:0.0}");
-        yield return WaitFor(() => GildebloonLook.LastAnimation == "VaultBreak", "VaultBreak as it goes", 3);
+        yield return WaitForEachFrame(() => GildebloonLook.LastAnimation == "VaultBreak", "VaultBreak as it goes", 3);
 
         // its own speed again
         var from = boss.DistanceTraveled;
@@ -1138,6 +1192,7 @@ public class GildebloonInterestTest : GildebloonTest
             yield return WaitFor(() => manager.CurrentBoss != null, "Elite Gildebloon arriving", 90);
             yield return WaitFor(() => GildebloonBrain.Stolen > 0, "A Toll", 20);
             yield return WaitFor(() => interest > 0, "Interest while nothing hits it", 20);
+            yield return WaitForEachFrame(() => GildebloonLook.CurrentAnimation == "Interest", "The Interest animation", 15);
             var stolen = GildebloonBrain.TotalStolen;
             Log($"interest {interest}, vault {GildebloonBrain.Stolen}, stolen from the cash {stolen}");
             Assert(GildebloonBrain.Stolen >= stolen + interest - 1, "The Vault holds what it stole and its Interest");
