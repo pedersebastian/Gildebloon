@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gildebloon, a golden vault boss for Custom Boss Challenge, as a mod of its own.
 - After a free retry or in a continued game, its Vault holds what it held in the round you go back to (#4).
 - Pictures from the game in the README: Repossession, a Tax Collector and the victory screen, and both portraits.
+- CodeQL checks the C# code and the workflows on every push to master and pull request, and once a week (#6).
 
 ### Changed
 
@@ -26,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A release (a tag) is only made when the tag matches the version in ModHelperData.cs and the in-game tests passed on
   that code, like in Custom Boss Challenge. The build is pinned to the MelonLoader and Mod Helper in thunderstore.toml,
   and needs Mod Helper 3.6.9, as Custom Boss Challenge 2.18.0 does. It is released on GitHub only, not on Thunderstore.
+- The mod's icon is Gildebloon itself instead of the one that came with the mod template, and the README says which
+  game it is for and that it is fan-made (#6).
 - The version is 0.1.0, the first release.
 
 ### Fixed
