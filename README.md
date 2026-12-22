@@ -3,9 +3,10 @@
 Gildebloon
 </h1>
 
-A boss for [Custom Boss Challenge](https://github.com/pedersebastian/CustomBossChallenge): a golden vault that takes your
-cash, hides behind a shield made of it and pays it back when it is beaten. It needs Custom Boss Challenge, and shows up in
-its Boss Creator once both are installed. Not released yet.
+A boss for Bloons TD 6, made for the mod
+[Custom Boss Challenge](https://github.com/pedersebastian/CustomBossChallenge): a golden vault that takes your cash, hides
+behind a shield made of it and pays it back when it is beaten. It needs Custom Boss Challenge, and shows up in its Boss
+Creator once both are installed. Not released yet.
 
 <p align="center">
 <img alt="Gildebloon" height="220" src="Images/Gildebloon.png">
@@ -111,3 +112,8 @@ pwsh -File tools/check-cbc-surface.ps1 -Dll <path to the built Gildebloon.dll>
 This mod was made with the help of AI. Most of the code, tests, documentation and translations were written by
 Claude (Anthropic) through Claude Code, guided, reviewed and play-tested by me. The translations are machine-made and
 may sound unnatural in some languages; corrections are welcome as an issue or a pull request in this repository.
+
+## License
+
+[MIT](LICENSE). This is a fan-made mod, not made or endorsed by Ninja Kiwi. Bloons TD 6 and its art, also where it shows
+in the screenshots here, belong to Ninja Kiwi.
