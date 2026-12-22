@@ -3,6 +3,9 @@ using GildebloonMod;
 using MelonLoader;
 
 [assembly: MelonInfo(typeof(ModMain), GildebloonMod.ModHelperData.Name, GildebloonMod.ModHelperData.Version, GildebloonMod.ModHelperData.RepoOwner)]
+// The assembly's version is the mod's, so CBC's in-game test receipt names the version that was tested (the csproj
+// turns off the SDK's own AssemblyVersion, which would be 1.0.0)
+[assembly: System.Reflection.AssemblyVersion(GildebloonMod.ModHelperData.Version)]
 [assembly: MelonGame("Ninja Kiwi", "BloonsTD6")]
 [assembly: MelonGame("Ninja Kiwi", "BloonsTD6-Epic")]
 [assembly: MelonAdditionalDependencies("CustomBossChallenge")]
