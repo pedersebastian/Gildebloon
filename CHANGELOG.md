@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gildebloon, a golden vault boss for Custom Boss Challenge, as a mod of its own.
 - After a free retry or in a continued game, its Vault holds what it held in the round you go back to (#4).
 - Pictures from the game in the README: Repossession, a Tax Collector and the victory screen, and both portraits.
+- CodeQL checks the C# code and the workflows on every push to master and pull request, and once a week (#6).
 
 ### Changed
 
