@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The README says how to install the mod, and no longer that it isn't released.
 - Gildebloon takes less time a frame late in a game, with many projectiles out (#44).
+- Skittish no longer sends Gildebloon out of the exit: near it the dash is shorter or doesn't come (#46).
 - The mod is marked as made for BTD6 58.2, the version it is tested in (#48).
 
 ### Fixed

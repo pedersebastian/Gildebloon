@@ -47,7 +47,8 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
 - From the game: the skull trigger (Repossession: 3 s invulnerable with Blastapopoulos's own invulnerability actions,
   Tax Collectors sent). The game's `DamageTakenTriggerModel` + `DashForwardsActionModel` (for Skittish) and
   `IncreaseDamageFromTypeModel` (for Tarnish) did nothing on it when tried in the game, so those are the mod's own:
-  `GildebloonBrain` makes it dash 60 ahead (`Bloon.SetPath`) after losing 10 % of its health within a second, and the
+  `GildebloonBrain` makes it dash 60 ahead (`Bloon.SetPath`) after losing 10 % of its health within a second, but
+  stops 30 before the exit (#46; a boss leaks its radius past the path's `leakDist`, not at `path.Length`), and the
   Alchemist's and Glue Gunner's attacks get a `DamageModifierForTagModel` (x1.5) against the tag "Gildebloon" its
   models carry. Damage over time (the Glue Gunner's corrosive glue) isn't covered. A Harmony prefix on `Bloon.Damage`
   crashed the game natively at the first hit, so don't patch it.

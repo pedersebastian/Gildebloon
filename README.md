@@ -35,7 +35,7 @@ bonus if you beat it. The numbers below are its own, before any changes you make
 - **Toll:** every 6 seconds it takes 2% of your cash (Elite: 4%). There is no upper limit, so sitting on a pile of money
   costs you. Stolen cash does not count as spent in Least Cash.
 - **Skittish:** if it loses 10% of its full health within one second, it dashes ahead along the track. It can do this at
-  most once every 3 seconds.
+  most once every 3 seconds. Near the exit the dash is shorter or doesn't come, so it never dashes out.
 - **Tarnish:** hits from the Alchemist and the Glue Gunner do 50% more damage to it. Damage over time gets no bonus.
 - **Guarding its gold:** upgrades that can make money (for example Supply Drop, Merchantman or Rubber to Gold) do only
   half damage to it, and so do towers in range of a Monkey Town.

@@ -107,6 +107,14 @@ public static class Gildebloon
 
     public const float DashCooldownSeconds = 3;
 
+    /// <summary>
+    /// A dash stops this far before the exit, so a big hit there doesn't lose the match at once (#46); one that would be
+    /// shorter than <see cref="ShortestDash"/> isn't made
+    /// </summary>
+    public const float DashStopsBefore = 30;
+
+    public const float ShortestDash = 10;
+
     /// <summary>The towers whose attacks count as acid for Tarnish: the Alchemist's potions and the Glue Gunner's glue</summary>
     public static readonly string[] AcidTowers = ["Alchemist", "GlueGunner"];
 
