@@ -28,7 +28,7 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override IReadOnlyList<float> TierSpeed => Gildebloon.Speed;
 
-    /// <summary>Its portrait from Images/, rendered by UnityProject's BuildGildebloon (#25), or the Golden Bloon if it is missing</summary>
+    /// <summary>Its portrait from Images/, rendered by tools/blender/build-portraits.py (#25), or the Golden Bloon if it is missing</summary>
     internal static string PortraitFor(string name) => Portrait(name);
 
     private static string Portrait(string name) =>

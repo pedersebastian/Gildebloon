@@ -23,7 +23,7 @@ public static class GildebloonBody
 
     /// <summary>
     /// Which way its face looks: Blender's front (-Y) comes out as -Z; the game turns a bloon's display to face where it
-    /// goes. Not seen in the game yet (2026-11-21): if it backs along the track, this is 0.
+    /// goes, so turned half round it looks ahead.
     /// </summary>
     public const float FacingYaw = 180;
 
@@ -325,11 +325,5 @@ public static class GildebloonBody
 
         texture.Apply(false, false);
         return texture;
-    }
-
-    /// <summary>Takes a body off its bloon</summary>
-    public static void Destroy(Instance? instance)
-    {
-        if (instance?.Root != null) Object.Destroy(instance.Root);
     }
 }

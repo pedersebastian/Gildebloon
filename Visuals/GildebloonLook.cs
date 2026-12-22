@@ -97,7 +97,8 @@ public static class GildebloonLook
 
         /// <summary>The body modelled in Blender, when it is the one shown (<see cref="GildebloonBody"/>)</summary>
         public GildebloonBody.Instance? Body;
-        public float NextIdle, LastAcidNear = -100;
+        public float NextIdle, LastAcidNear = -100, NextAcidLook, NextTowerLook;
+        public bool AcidTowers;
         public readonly GildebloonHits Hits = new();
         public int Dashes;
         public bool Armoured;
@@ -288,6 +289,15 @@ public static class GildebloonLook
     /// <summary>How near the boss an acid tower's projectile counts as hitting it, in the game's units</summary>
     private const float AcidReach = 60;
 
+    /// <summary>How long after acid was at the boss a hit counts as its</summary>
+    private const float AcidSeconds = 0.3f;
+
+    /// <summary>
+    /// How often the projectiles are looked through for acid, and the towers for one that throws it: with 1,000
+    /// projectiles out a look takes about 1.5 ms (#44). In real time, so fast forward doesn't look more often.
+    /// </summary>
+    private const float AcidLookSeconds = 0.1f, TowerLookSeconds = 0.5f;
+
     /// <summary>Per projectile model, whether it carries Tarnish (<see cref="Gildebloon.Tarnish"/>)</summary>
     private static readonly Dictionary<IntPtr, bool> AcidModels = new();
 
@@ -345,9 +355,16 @@ public static class GildebloonLook
             Track(boss, false, alive);
         }
 
-        foreach (var bloon in InGame.instance!.GetBloons())
+        foreach (var look in Looks.Values.Where(look => look.Collector).ToList())
         {
-            if (bloon != null && !bloon.IsDestroyed && Gildebloon.IsCollector(bloon.bloonModel?.id)) Track(bloon, true, alive);
+            if (!look.Bloon.IsDestroyed && IsCollector(look.Bloon)) Track(look.Bloon, true, alive);
+        }
+
+        // New ones: going through every bloon each frame took 0.4 ms with hundreds of them out (#44)
+        if (Time.unscaledTime >= nextCollectorLook)
+        {
+            nextCollectorLook = Time.unscaledTime + CollectorLookSeconds;
+            FindCollectors(alive);
         }
 
         foreach (var key in Looks.Keys.Where(key => !alive.Contains(key)).ToList())
@@ -358,6 +375,31 @@ public static class GildebloonLook
 
         UpdateLeaving();
         UpdateBursts();
+    }
+
+    /// <summary>How often the bloons are looked through for new Tax Collectors, in real time</summary>
+    private const float CollectorLookSeconds = 0.05f;
+
+    private static float nextCollectorLook;
+
+    private static void FindCollectors(HashSet<IntPtr> alive)
+    {
+        foreach (var bloon in InGame.instance!.GetBloons())
+        {
+            if (bloon != null && IsCollector(bloon) && !bloon.IsDestroyed && !alive.Contains(bloon.Pointer)) Track(bloon, true, alive);
+        }
+    }
+
+    /// <summary>Per bloon model, whether it is a Tax Collector's: reading each bloon's id every frame is slow (#44)</summary>
+    private static readonly Dictionary<IntPtr, bool> CollectorModels = new();
+
+    private static bool IsCollector(Bloon bloon)
+    {
+        var model = bloon.bloonModel;
+        if (model == null) return false;
+        if (!CollectorModels.TryGetValue(model.Pointer, out var collector))
+            CollectorModels[model.Pointer] = collector = Gildebloon.IsCollector(model.id);
+        return collector;
     }
 
     private static void Track(Bloon bloon, bool collector, HashSet<IntPtr> alive)
@@ -730,6 +772,7 @@ public static class GildebloonLook
     {
         Spawned.Clear();
         AcidModels.Clear();
+        CollectorModels.Clear();
         pendingToll = 0;
         pendingInterest = 0;
         if (Looks.Count == 0 && Leaving.Count == 0 && Bursts.Count == 0) return;
@@ -895,6 +938,31 @@ public static class GildebloonLook
         }
     }
 
+    /// <summary>Remembers when acid was last at the boss, looking only now and then and only when a tower throws it</summary>
+    private static void LookForAcid(Shown look, Bloon boss, float time)
+    {
+        if (time >= look.NextTowerLook)
+        {
+            look.NextTowerLook = time + TowerLookSeconds;
+            look.AcidTowers = HasAcidTowers();
+        }
+
+        // Seen just now it counts for a while: no need to look again before that is about to end
+        if (!look.AcidTowers || time < look.NextAcidLook || time - look.LastAcidNear < AcidSeconds - AcidLookSeconds) return;
+        look.NextAcidLook = time + AcidLookSeconds;
+        if (AcidNear(boss)) look.LastAcidNear = time;
+    }
+
+    /// <summary>Whether a tower that throws acid is in the match</summary>
+    private static bool HasAcidTowers()
+    {
+        foreach (var name in Gildebloon.AcidTowers)
+        {
+            foreach (var _ in InGame.instance.bridge.Simulation.towerManager.GetTowersByBaseId(name).ToList()) return true;
+        }
+        return false;
+    }
+
     /// <summary>
     /// Whether a projectile of the acid towers (Tarnish) is at the boss now. The game's damage can't be hooked
     /// (patching <c>Bloon.Damage</c> crashes it), so a hit right after one is near counts as theirs.
@@ -934,22 +1002,21 @@ public static class GildebloonLook
         boss.bloonModel.maxHealth > 0 ? Math.Clamp(boss.health / (float) boss.bloonModel.maxHealth, 0, 1) : 1;
 
     /// <summary>
-    /// Starts the modelled body's animations from what happened since the last frame, then poses it. Tarnish has an
-    /// animation but nothing starts it yet: telling an Alchemist's or Glue Gunner's hit apart needs a hook in the
-    /// game's damage, and patching <c>Bloon.Damage</c> crashes it (see docs/gildebloon.md).
+    /// Starts the modelled body's animations from what happened since the last frame, then poses it. A hit right after an
+    /// Alchemist's or Glue Gunner's projectile was at it plays Tarnish's (<see cref="AcidNear"/>).
     /// </summary>
     private static void AnimateBody(Shown look, GildebloonBody.Instance body, Bloon boss)
     {
         var player = body.Player;
         var time = Time.time;
 
-        if (AcidNear(boss)) look.LastAcidNear = time;
+        LookForAcid(look, boss, Time.unscaledTime);
         var share = HealthShare(boss);
         player.SetBase(GildebloonClipPlayer.BaseFor(share));
         if (look.Hits.Shows(share, time))
         {
             // an Alchemist's potion or a Glue Gunner's glue at it just now: the hit tarnishes the gold
-            if (time - look.LastAcidNear < 0.3f && player.Play("TarnishHit")) TarnishHits++;
+            if (Time.unscaledTime - look.LastAcidNear < AcidSeconds && player.Play("TarnishHit")) TarnishHits++;
             else player.Play("Hit");
         }
 
