@@ -123,7 +123,6 @@ public static class Gildebloon
     internal const string SkullVulnerable = "GildeInvulnOff";
     internal const string SkullTimer = "GildeSkullTimer";
     internal const string SkullCollectors = "GildeCollectors";
-    internal const string Dash = "GildeDash";
 
     /// <summary>
     /// Adds the models to <paramref name="gameModel"/> if they aren't there yet. Only adds models: the towers change in
@@ -279,7 +278,7 @@ public static class Gildebloon
     /// their damage to it, and so do towers in a Monkey Town's reach (a Monkey Village x-x-3 or more, whose pops are worth
     /// more). Only the upgrades that make cash count: a Sniper from x-4-x (Supply Drop), a Heli Pilot from x-4-x, an
     /// Engineer from x-x-4 (Bloon Trap), a Buccaneer from x-x-3 (Merchantman), an Alchemist from x-x-3 (Rubber to Gold), a
-    /// Super Monkey from x-4-x, a Druid from x-4-x, a Desperado's x-4-x, their paragons that make cash, Benjamin and
+    /// Super Monkey from 4-x-x, a Druid from x-4-x, a Desperado's x-4-x, their paragons that make cash, Benjamin and
     /// Obyn's levels that do; found by what their models have (<see cref="CashBehaviours"/>), so a new tower that makes
     /// cash counts too.
     /// </summary>

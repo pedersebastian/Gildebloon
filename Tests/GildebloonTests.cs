@@ -1701,6 +1701,58 @@ public class GildebloonCostTest : GildebloonTest
     }
 }
 
+/// <summary>
+/// What Gildebloon costs with many projectiles out, as late in a game (#44): it looks through them for acid only when a
+/// tower throws it, and then only now and then
+/// </summary>
+[FullSuiteOnly("fills the map with projectiles, measuring time")]
+public class GildebloonProjectileCostTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        var dcm = WeakBossDcm();
+        dcm.bloonModifiers.healthMultipliers.boss = 1000;
+        dcm.bloonModifiers.bossSpeedMultiplier = 0.1f;
+        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+        var bridge = InGame.instance.bridge;
+        yield return UntilBossArrives();
+        var model = InGame.instance.GetGameModel();
+        for (var i = 0; i < 30; i++)
+            CreateTowerAt(bridge, new Vector2(-60 + i % 6 * 25, -60 + i / 6 * 25), model.GetTowerFromId("TackShooter-204"), costOverride: 0);
+        bridge.SetFastForward(true);
+        InGame.instance.SpawnBloons("Ceramic", 200, 5);
+        yield return WaitFor(() => InGame.instance.GetProjectiles().Count >= 500, "500 projectiles", 20);
+        yield return Time("without acid towers");
+        // away from Gildebloon, so no look ends early on its potion
+        CreateTowerAt(bridge, new Vector2(120, -90), model.GetTowerFromId("Alchemist"), costOverride: 0);
+        yield return new WaitForSecondsRealtime(1);
+        yield return Time("with an Alchemist");
+        yield return ToMainMenu();
+    }
+
+    private IEnumerator Time(string name)
+    {
+        InGame.instance.SpawnBloons("Ceramic", 200, 5);
+        yield return new WaitForSecondsRealtime(1);
+        var boss = BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>();
+        var projectiles = InGame.instance.GetProjectiles().Count;
+        var start = FrameTicks(boss);
+        var frames = 0;
+        var began = UnityEngine.Time.realtimeSinceStartup;
+        while (UnityEngine.Time.realtimeSinceStartup - began < 4)
+        {
+            frames++;
+            yield return null;
+        }
+        var ms = (FrameTicks(boss) - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frames;
+        projectiles = (projectiles + InGame.instance.GetProjectiles().Count) / 2;
+        Log($"{name}: {ms:0.000} ms a frame, {frames} frames, about {projectiles} projectiles, now {InGame.instance.GetBloons().Count} bloons");
+        Assert(projectiles >= 200, $"Many projectiles are out: {projectiles}");
+        // 2026-12-22: 0.6 ms, and 1.5 when it went through every projectile and bloon each frame; a busy frame varies by 0.1
+        Assert(ms < 0.9, $"Gildebloon takes {ms:0.000} ms a frame {name}");
+    }
+}
+
 /// <summary>In CHIMPS it pays back what is in its Vault and no more, which it learns from the tick's context</summary>
 public class GildebloonChimpsPayoutTest : GildebloonTest
 {

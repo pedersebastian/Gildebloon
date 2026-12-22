@@ -8,10 +8,10 @@ namespace GildebloonMod;
 
 /// <summary>
 /// Gildebloon's effect round the map (#25): every game boss has one (Bloonarius's slime creeping in from the edges,
-/// <c>BloonariusAmbientMapFx</c>), which <see cref="GildebloonMapLook"/> hides. In its place gold oozes in from the
-/// edges, with drops, coins, gold bars and sparkles, slowly swelling: modelled in Blender (tools/blender/gildebloon-map.py),
+/// <c>BloonariusAmbientMapFx</c>), which <see cref="GildebloonMapLook"/> hides. In its place a soft golden
+/// glow comes in from the edges of the screen, slowly swelling, with a few sparkles in it: modelled in Blender (tools/blender/gildebloon-map.py),
 /// read from Bundles/gildebloon-map.gba.gz (tools/blender/export-map.py, the body's format) and played like the body.
-/// It is stretched over the area the hidden effect covered.
+/// It sits on the camera and is as big as its view.
 /// </summary>
 public static class GildebloonMapOoze
 {
@@ -151,7 +151,7 @@ public static class GildebloonMapOoze
         parts = [];
     }
 
-    /// <summary>Called every frame: it swells, its drops stretch, coins rock, sparkles twinkle</summary>
+    /// <summary>Called every frame: it swells and its sparkles twinkle</summary>
     public static void Update()
     {
         if (shown == null || player == null) return;

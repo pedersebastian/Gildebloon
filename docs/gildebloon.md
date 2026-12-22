@@ -52,8 +52,8 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
   models carry. Damage over time (the Glue Gunner's corrosive glue) isn't covered. A Harmony prefix on `Bloon.Damage`
   crashed the game natively at the first hit, so don't patch it.
 - **What it takes** is a share of the cash with no cap (2026-11-21; the old caps took $150 a theft at tier 1, 0.15 % of
-  $100,000): a Toll every 6 s takes 2 % (Elite 4 %), a skull 10 % (Elite 15 %). The Vault's shield is at most half
-  the boss's health (`ShieldCapShare`), so a player with a lot of cash can still beat it; the Payout pays back all it
+  $100,000): a Toll every 6 s takes 2 % (Elite 4 %), a skull 10 % (Elite 15 %). The Vault's shield comes only at a
+  skull and is at most 10 % of the boss's health (Elite 15 %, see below), so a player with a lot of cash can still beat it; the Payout pays back all it
   took and a fifth more (`PayoutFactor` 1.2; half again was too much, 2026-11-22), in CHIMPS only what it took. So in
   CHIMPS Elite earns no Interest either: it would be cash from nothing (#3).
 - **Shield per dollar by tier** (2026-11-22). Its health grows faster from tier to tier than a player's cash (tier 1:
@@ -81,7 +81,7 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
   damage to it (`Gildebloon.CashTowerDamage`), found by what their models have (`Gildebloon.CashBehaviours`: cash
   drops, income each round, cash from pops, bounty and cash zones), so only those upgrades count: a Sniper from x-4-x
   (Supply Drop), a Heli Pilot from x-4-x, an Engineer from x-x-4 (Bloon Trap), a Buccaneer from x-x-3 (Merchantman),
-  an Alchemist from x-x-3 (Rubber to Gold), a Super Monkey from x-4-x, a Druid from x-4-x, a Desperado's x-4-x, the
+  an Alchemist from x-x-3 (Rubber to Gold), a Super Monkey from 4-x-x, a Druid from x-4-x, a Desperado's x-4-x, the
   paragons that make cash, Benjamin and Obyn's levels that do. Their projectiles get a `DamageModifierForTagModel`
   (x0.5) for its tag, like Tarnish. Towers in a Monkey Town's reach (a Monkey Village x-x-3 or more, whose pops are
   worth more) do half too: the Monkey Town gets a `DamageModifierSupportModel` with the same modifier, unique, so two
@@ -106,8 +106,8 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
 
 - `UnityProject/Assets/Editor/BuildGildebloon.cs` builds the model in code: a gold hull with plate seams and rivets,
   a vault door with a dial on top (the game looks down on it), money bags on its sides and a ring of coins; Elite is
-  darker with a red band and a crown of spikes. It writes `Bundles/gildebloon.layout.json`, the textures and the
-  portraits in `Images/`.
+  darker with a red band and a crown of spikes. It writes `Bundles/gildebloon.layout.json` and the textures in
+  `Images/`; the portraits come from Blender (below).
 - **No bundle.** In 57.4 the game crashes (natively, nothing logged) on `Il2CppAssetBundle.LoadAssetAsync` for a
   `GameObject` (with or without a shader in the bundle) and for a `Texture2D`, at the main menu as in a match.
   Only the TierGlow `Shader` loads. So `Visuals/GildebloonMeshes.cs` makes the same meshes in the game, and the

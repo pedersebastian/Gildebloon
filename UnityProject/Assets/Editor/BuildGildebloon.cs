@@ -5,11 +5,10 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Makes Gildebloon's look (#25): ../Bundles/gildebloon.layout.json with its parts, and its textures and portraits
-/// in ../Images. Everything is
-/// made here in code, so it can be built again and its changes read in a diff:
+/// Makes Gildebloon's look (#25): ../Bundles/gildebloon.layout.json with its parts, and its textures in
+/// ../Images (its portraits come from tools/blender/build-portraits.py). Everything is made here
+/// in code, so it can be built again and its changes read in a diff:
 /// Unity.exe -batchmode -quit -projectPath UnityProject -executeMethod BuildGildebloon.Build -logFile -
-/// (without -nographics, which the portraits need).
 /// <br/>
 /// The prefab keeps to a contract the mod's Visuals/GildebloonLook.cs relies on: a root with the children Hull,
 /// VaultDoor, Dial, BagLeft, BagRight and CoinRing, looked up by name. The game looks down on its bosses, so the door
@@ -43,11 +42,6 @@ public static class BuildGildebloon
         foreach (var texture in Textures)
         {
             File.Copy(TexturePath(texture), Path.Combine(images, $"Gildebloon{texture}Texture.png"), true);
-        }
-
-        foreach (var elite in new[] {false, true})
-        {
-            RenderPortrait(AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath(elite)), elite);
         }
     }
 
@@ -441,61 +435,5 @@ public static class BuildGildebloon
         File.WriteAllBytes(path, texture.EncodeToPNG());
         AssetDatabase.ImportAsset(path);
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-    }
-
-    // ---------- Portraits ----------
-
-    private static void RenderPortrait(GameObject prefab, bool elite)
-    {
-        const int size = 256;
-        var model = Object.Instantiate(prefab);
-        var materials = new Dictionary<string, Material>();
-        foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>(true))
-        {
-            var key = renderer.GetComponent<MeshFilter>().sharedMesh.name.Split('_')[0];
-            if (!materials.TryGetValue(key, out var material))
-            {
-                material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-                material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturePath(key)));
-                materials[key] = material;
-            }
-
-            renderer.sharedMaterial = material;
-        }
-
-        model.transform.rotation = Quaternion.Euler(-35, 25, 0);
-        var lightObject = new GameObject("Light");
-        var light = lightObject.AddComponent<Light>();
-        light.type = LightType.Directional;
-        light.transform.rotation = Quaternion.Euler(50, -30, 0);
-
-        var cameraObject = new GameObject("Camera");
-        var camera = cameraObject.AddComponent<Camera>();
-        camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color(0, 0, 0, 0);
-        camera.orthographic = true;
-        camera.orthographicSize = 2.1f;
-        camera.transform.position = new Vector3(0, 0, -10);
-        camera.transform.LookAt(Vector3.zero);
-
-        var target = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32);
-        camera.targetTexture = target;
-        camera.Render();
-        RenderTexture.active = target;
-        var image = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        image.ReadPixels(new Rect(0, 0, size, size), 0, 0);
-        image.Apply();
-        RenderTexture.active = null;
-
-        var folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Images"));
-        Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, elite ? "GildebloonElite.png" : "Gildebloon.png");
-        File.WriteAllBytes(file, image.EncodeToPNG());
-        Debug.Log($"BuildGildebloon: wrote {file}");
-
-        Object.DestroyImmediate(model);
-        Object.DestroyImmediate(lightObject);
-        Object.DestroyImmediate(cameraObject);
-        Object.DestroyImmediate(target);
     }
 }

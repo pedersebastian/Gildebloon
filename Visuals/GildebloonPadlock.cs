@@ -192,10 +192,4 @@ public static class GildebloonPadlock
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
         return true;
     }
-
-    /// <summary>Takes a padlock away</summary>
-    public static void Destroy(Instance instance)
-    {
-        if (instance.Root != null) Object.Destroy(instance.Root);
-    }
 }

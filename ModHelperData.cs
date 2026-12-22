@@ -2,7 +2,7 @@ namespace GildebloonMod;
 
 public static class ModHelperData
 {
-    public const string WorksOnVersion = "58.1";
+    public const string WorksOnVersion = "58.2";
     public const string Version = "0.1.0";
     public const string Name = "Gildebloon";
 

@@ -126,7 +126,7 @@ public sealed class GildebloonBodyData
         return (step % LightSteps + LightSteps) % LightSteps;
     }
 
-    /// <summary>Reads a gzipped GBA1 file</summary>
+    /// <summary>Reads a gzipped GBA2 file</summary>
     public static GildebloonBodyData Read(Stream gzipped)
     {
         // Unpacked whole first: read straight from the gzip stream, four bytes at a time, it took 6 s in the game
