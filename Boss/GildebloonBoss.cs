@@ -108,6 +108,7 @@ public sealed class GildebloonBoss : ModCustomBoss
     {
         GildebloonBrain.Reset();
         GildebloonBrain.Resume(context.ResumedState);
+        GildebloonLook.ClearAll();
     }
 
     public override string? SaveState(BossMatchContext context) => GildebloonBrain.Save();

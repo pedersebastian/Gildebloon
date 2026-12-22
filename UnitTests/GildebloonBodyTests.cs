@@ -143,6 +143,27 @@ public class GildebloonBodyTests
         Assert.Equal("Payout", later.Current);
     }
 
+    /// <summary>What waited when it went doesn't bring it back (#37)</summary>
+    [Theory]
+    [InlineData("Escape", "Toll", "IdleSmug")]
+    [InlineData("Escape", "Repossession", "Dispatch")]
+    [InlineData("Death", "Repossession", "Dispatch")]
+    public void NothingQueuedPlaysAfterItsEnd(string end, string playing, string queued)
+    {
+        var body = Body.Value;
+        var player = new GildebloonClipPlayer(body);
+        player.Play(playing);
+        player.Queue(queued);
+        Assert.True(player.Play(end));
+        for (var i = 0; i < 60; i++) player.Advance(0.1f);
+        Assert.Equal(end, player.Current);
+        Assert.True(player.Finished);
+
+        if (end != "Death") return;
+        player.Queue("Payout");
+        Assert.Equal("Payout", player.Current);
+    }
+
     [Fact]
     public void ADamageStateChangesTheLoopWithoutStoppingAnAnimation()
     {
