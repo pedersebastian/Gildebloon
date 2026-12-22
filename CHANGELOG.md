@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that MinCbcVersion names, downloaded from GitHub. Before, it only ran by hand and couldn't build.
 - A release (a tag) is only made when the tag matches the version in ModHelperData.cs and the in-game tests passed on
   that code, like in Custom Boss Challenge. The build is pinned to the MelonLoader and Mod Helper in thunderstore.toml,
-  and needs Mod Helper 3.6.9, as Custom Boss Challenge 2.18.0 does.
+  and needs Mod Helper 3.6.9, as Custom Boss Challenge 2.18.0 does. It is released on GitHub only, not on Thunderstore.
 - The version is 0.1.0, the first release.
 
 ### Fixed

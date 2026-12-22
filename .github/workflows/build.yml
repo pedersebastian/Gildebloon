@@ -10,10 +10,10 @@
 #   below. The job summary and the release notes say what was used;
 # - third-party actions are pinned to a commit, with the version in a comment, which Dependabot keeps up to date;
 # - values from outside (the tag, the description) reach run: scripts only through env, never through ${{ }};
-# - the GitHub release is made before Thunderstore, and a CHANGELOG that can't be pushed fails the release; without a
-#   TCLI_AUTH_TOKEN secret nothing goes to Thunderstore;
-# - only the release job can write to the repository. It packs the DLL the build job made, with the other package
-#   files from the same tagged commit, and the checks only let a commit on the default branch be released.
+# - a CHANGELOG that can't be pushed fails the release;
+# - only the release job can write to the repository. It releases the DLL the build job made, and the checks only let a
+#   commit on the default branch be released;
+# - the mod is only released on GitHub, not on Thunderstore. thunderstore.toml stays for the versions above.
 name: Build
 
 on:
@@ -120,7 +120,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/tests.yml
 
-  # Builds the DLL with a read-only token, also for a release; the release job packs and publishes it
+  # Builds the DLL with a read-only token, also for a release; the release job publishes it
   build:
     # Runs when the checks passed, or were skipped because this isn't a release
     needs: [checks, unit-tests]
@@ -245,9 +245,8 @@ jobs:
           path: ${{ env.BLOONSTD6 }}/Mods/${{ env.DLL_NAME }}
           if-no-files-found: error
 
-  # Only for a release, once the checks and the build passed; the only job that can write to the repository. Every file
-  # it packs comes from the tagged commit: the DLL from the build job, the rest from its own checkout. One release at a
-  # time, so two runs for the same tag can't race on the CHANGELOG push.
+  # Only for a release, once the checks and the build passed; the only job that can write to the repository. One release
+  # at a time, so two runs for the same tag can't race on the CHANGELOG push.
   release:
     name: Release
     needs: [checks, unit-tests, build]
@@ -270,11 +269,6 @@ jobs:
         with:
           name: ${{ env.DLL_NAME }}
           path: ${{ env.PROJECT_NAME }}/bin/Release
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
 
       - name: Process description input
         if: env.RELEASE_DESC != ''
@@ -309,7 +303,7 @@ jobs:
           repo-path: ${{ env.PROJECT_NAME }}
 
       # Fails the release when the push fails, so the notes aren't left under "Unreleased" on the default branch. The
-      # commit is made in a worktree of the default branch, so the package below is still made from the tagged commit.
+      # commit is made in a worktree of the default branch, which can be ahead of the tagged commit.
       - name: Commit changelog changes if needed
         if: steps.changelog_rotate.outcome == 'success' && env.ACT != 'true'
         working-directory: ${{ env.PROJECT_NAME }}
@@ -331,91 +325,8 @@ jobs:
             git push origin "HEAD:$DEFAULT_BRANCH"
           fi
 
-      - name: Install Thunderstore CLI
-        run: |
-          dotnet tool install -g tcli --version 0.2.4
-          echo "$HOME/.dotnet/tools" >> $GITHUB_PATH
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-
-      - name: Prepare README and icon for Thunderstore
-        working-directory: ${{ env.PROJECT_NAME }}
-        env:
-          LINK_BASE: "https://github.com/${{ github.repository }}/blob/HEAD"
-          IMAGE_BASE: "https://raw.githubusercontent.com/${{ github.repository }}/HEAD"
-          ICON_PATH: "Icon.png"
-          SCRIPT: |
-            import sharp from 'sharp';
-            import fs from 'fs';
-
-            const IMAGE_BASE = process.env.IMAGE_BASE;
-            const LINK_BASE = process.env.LINK_BASE;
-            const isAbsolute = (u) => /^(?:https?:)?\/\/|^\/|^mailto:|^data:/.test(u);
-            const absolutize = (url, base) => {
-              if (!url || isAbsolute(url) || url.startsWith('#')) return url;
-              return `${base}/${url.replace(/^\.\//, '')}`;
-            };
-
-            let content = fs.readFileSync('README.md', 'utf8');
-
-            // Remove sections that should not appear on Thunderstore
-            content = content.replace(/<!-{2,}\s*THUNDERSTORE\s+EXCLUDE\s+START\s*-{2,}>[\s\S]*?<!-{2,}\s*THUNDERSTORE\s+EXCLUDE\s+END\s*-{2,}>/gi, '');
-
-            // Remove <a href="….dll">…</a> download banners
-            content = content.replace(/<a\b[^>]*\bhref=(["'])[^"']*\.dll\1[^>]*>[\s\S]*?<\/a>/gi, '');
-
-            // Rewrite URLs to be absolute
-            content = content
-              .replace(/(<img\b[^>]*\bsrc=)(["'])([^"']+)\2/gi,
-                (_, p, q, u) => `${p}${q}${absolutize(u, IMAGE_BASE)}${q}`)
-              .replace(/(<a\b[^>]*\bhref=)(["'])([^"']+)\2/gi,
-                (_, p, q, u) => `${p}${q}${absolutize(u, LINK_BASE)}${q}`)
-              .replace(/(!\[[^\]]*\]\()([^\s)]+)(\s+"[^"]*")?(\))/g,
-                (_, p, u, t, e) => `${p}${absolutize(u, IMAGE_BASE)}${t || ''}${e}`)
-              .replace(/(?<!!)(\[[^\]]*\]\()([^\s)]+)(\s+"[^"]*")?(\))/g,
-                (_, p, u, t, e) => `${p}${absolutize(u, LINK_BASE)}${t || ''}${e}`);
-
-            fs.writeFileSync('README.md', content);
-
-            // Resize the mod icon to exactly 256x256 (Thunderstore requirement).
-            const iconPath = process.env.ICON_PATH;
-            if (fs.existsSync(iconPath)) {
-              const buffer = await sharp(iconPath).resize(256, 256, {fit: 'cover'}).toBuffer();
-              fs.writeFileSync(iconPath, buffer);
-              console.log(`Resized ${iconPath} to 256x256`);
-            } else {
-              console.warn(`Icon not found at ${iconPath}, skipping resize`);
-            }
-        run: |
-          npm install --no-save --silent sharp
-          node --input-type=module <<<"$SCRIPT"
-          cat README.md
-
-      - name: Build Thunderstore Package
-        working-directory: ${{ env.PROJECT_NAME }}
-        run: |
-          tcli build --package-version "$RELEASE_TAG" | tee tcli.log
-          sed -i 's|\x1B\[[0-9;]*m||g' tcli.log # get rid of ansi colors
-          path=$(grep '^Output path ' tcli.log | sed 's|^Output path ||')
-          if [ -z "$path" ]; then
-            echo "tcli build did not produce an Output path" >&2
-            exit 1
-          fi
-          echo "THUNDERSTORE_PACKAGE_PATH=$path" >> "$GITHUB_ENV"
-          name=$(basename "$path")
-          echo "THUNDERSTORE_PACKAGE_NAME=$name" >> "$GITHUB_ENV"
-
-      - name: Upload Thunderstore Package
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ env.THUNDERSTORE_PACKAGE_NAME }}
-          path: ${{ env.THUNDERSTORE_PACKAGE_PATH }}
-
-      # Before Thunderstore, so a release that fails late never leaves a package without its GitHub release. A tag made
-      # here goes on the commit the DLL was built from; the checks made sure an existing tag is on that commit too.
+      # A tag made here goes on the commit the DLL was built from; the checks made sure an existing tag is on that commit
+      # too.
       - name: Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
@@ -429,22 +340,3 @@ jobs:
             ${{ needs.build.outputs.built-with }}
           fail_on_unmatched_files: true
           draft: ${{ env.ACT == 'true' }}
-
-      # A step's if can't see its own env, so this step finds out whether there is a token, without passing it on
-      - name: Check for a Thunderstore token
-        id: thunderstore_token
-        env:
-          TCLI_AUTH_TOKEN: ${{ secrets.TCLI_AUTH_TOKEN }}
-        run: |
-          if [ -n "$TCLI_AUTH_TOKEN" ]; then
-            echo "set=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::No TCLI_AUTH_TOKEN secret, so the package isn't published to Thunderstore; upload it by hand"
-          fi
-
-      - name: Publish Thunderstore Package
-        if: steps.thunderstore_token.outputs.set == 'true' && env.ACT != 'true'
-        env:
-          TCLI_AUTH_TOKEN: ${{ secrets.TCLI_AUTH_TOKEN }}
-        working-directory: ${{ env.PROJECT_NAME }}
-        run: tcli publish --file "$THUNDERSTORE_PACKAGE_PATH"
