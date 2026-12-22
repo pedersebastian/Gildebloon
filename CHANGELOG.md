@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README says how to install the mod, and no longer that it isn't released.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
