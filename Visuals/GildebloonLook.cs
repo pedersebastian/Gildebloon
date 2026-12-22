@@ -76,6 +76,22 @@ public static class GildebloonLook
         public Vector3 BagScale, DoorPosition;
         public int Skulls;
         public float BurstStart = -100;
+
+        /// <summary>How long its end has played: by the game's time, or by the clock once the match is over</summary>
+        public float EndAge;
+
+        /// <summary>
+        /// Where the look was in the last frame its bloon was alive. The game puts a gone bloon's display far off the map
+        /// (x = -3000) before the look sees that it is gone (#51)
+        /// </summary>
+        public Vector3 LastPosition;
+        public Quaternion LastRotation = Quaternion.identity;
+
+        /// <summary>A Tax Collector with the gold MOAB modelled in Blender for its look</summary>
+        public bool ModelledCollector;
+
+        /// <summary>What a modelled Tax Collector's coins fly in, or null</summary>
+        public Transform? Coins;
         public readonly List<(Transform Coin, Vector3 Velocity)> Spray = new();
         public bool Tinted;
 
@@ -224,6 +240,9 @@ public static class GildebloonLook
 
     private const float BurstSeconds = 1.4f;
 
+    /// <summary>What a modelled Tax Collector's coins fly in, beside its parts</summary>
+    private const string CoinsName = "Coins";
+
     /// <summary>The longest a modelled body plays its end (Death or Escape, then Payout) after its bloon is gone</summary>
     private const float BodyEndSeconds = 8;
 
@@ -267,6 +286,14 @@ public static class GildebloonLook
 
     /// <summary>How many looks burst into coins, for tests</summary>
     public static int BurstCount { get; private set; }
+
+    /// <summary>
+    /// The looks playing their end now, for tests: the animation (null for a Tax Collector's burst), where it is, how many
+    /// coins fly from it and how big its first part still is
+    /// </summary>
+    public static List<(string? Animation, Vector3 Position, int Coins, float PartScale)> Ends =>
+        Bursts.Where(look => look.Look != null).Select(look => (look.Body?.Player.Current, look.Look!.transform.position,
+            look.Spray.Count, look.Look.transform.childCount > 0 ? look.Look.transform.GetChild(0).localScale.x : 0)).ToList();
 
     /// <summary>How many body parts the game turned back on and were hidden again, for tests</summary>
     public static int BodyShownAgain { get; private set; }
@@ -337,6 +364,11 @@ public static class GildebloonLook
         FitOverlays(look, graphic.gameObject);
         ShowCoats(look);
         if (!collector) Animate(look, bloon);
+        if (look.Look != null)
+        {
+            look.LastPosition = look.Look.transform.position;
+            look.LastRotation = look.Look.transform.rotation;
+        }
     }
 
     /// <summary>
@@ -432,6 +464,7 @@ public static class GildebloonLook
                 CollectorShape(look.Bloon).Middle) is { } collector)
         {
             look.Look = collector;
+            look.ModelledCollector = true;
             HideBody(look, graphic);
             return true;
         }
@@ -507,8 +540,7 @@ public static class GildebloonLook
                 // Gone: it bursts where it was, on the map, also when the game put its display away at once
                 if (gone && look.Body != null)
                 {
-                    look.Look.transform.SetParent(BossScreen.MapRoot(), true);
-                    look.BurstStart = Time.time;
+                    LeaveOnMap(look, look.Look);
                     look.Body.Player.Play(Leaked(look.Bloon) ? "Escape" : "Death");
                     Spawned.Remove(look.Bloon.Pointer);
                     Bursts.Add(look);
@@ -516,8 +548,7 @@ public static class GildebloonLook
                 }
                 else if (gone)
                 {
-                    look.Look.transform.SetParent(BossScreen.MapRoot(), true);
-                    look.BurstStart = Time.time;
+                    LeaveOnMap(look, look.Look);
                     foreach (var (coin, _) in look.Spray)
                     {
                         if (coin != null) Object.Destroy(coin.gameObject);
@@ -544,6 +575,15 @@ public static class GildebloonLook
         {
             // The display went with the match
         }
+    }
+
+    /// <summary>Takes the look of a gone bloon off its display and puts it back where the bloon was last on the map</summary>
+    private static void LeaveOnMap(Shown look, GameObject root)
+    {
+        root.transform.SetParent(BossScreen.MapRoot(), true);
+        root.transform.SetPositionAndRotation(look.LastPosition, look.LastRotation);
+        look.BurstStart = Time.time;
+        look.EndAge = 0;
     }
 
     private static void UpdateLeaving()
@@ -577,11 +617,14 @@ public static class GildebloonLook
 
     private static void UpdateBursts()
     {
-        var delta = Time.deltaTime * Math.Max(1, Time.timeScale);
+        // A leak ends the match and the game's time stands still, but Escape still plays (#51)
+        var over = Time.timeScale <= 0 && InGame.instance?.bridge?.Simulation?.GameOver == true;
+        var delta = over ? Time.unscaledDeltaTime : Time.deltaTime * Math.Max(1, Time.timeScale);
         for (var i = Bursts.Count - 1; i >= 0; i--)
         {
             var look = Bursts[i];
-            var age = Time.time - look.BurstStart;
+            look.EndAge += over ? Time.unscaledDeltaTime : Time.deltaTime;
+            var age = look.EndAge;
             if (look.Body != null && look.Look != null)
             {
                 if (PlayEnd(look, age, delta)) continue;
@@ -598,9 +641,22 @@ public static class GildebloonLook
             }
 
             // The vault flies apart: its parts shrink away while the coins fly out
-            foreach (var name in new[] {"Hull", "VaultDoor", "Dial", "BagLeft", "BagRight", "CoinRing"})
+            var shrink = Math.Max(0.05f, 1 - delta * 2.5f);
+            if (look.ModelledCollector)
             {
-                if (Find(look.Look, name) is { } part) part.localScale *= Math.Max(0.05f, 1 - delta * 2.5f);
+                var root = look.Look.transform;
+                for (var child = 0; child < root.childCount; child++)
+                {
+                    var part = root.GetChild(child);
+                    if (part.name != CoinsName) part.localScale *= shrink;
+                }
+            }
+            else
+            {
+                foreach (var name in new[] {"Hull", "VaultDoor", "Dial", "BagLeft", "BagRight", "CoinRing"})
+                {
+                    if (Find(look.Look, name) is { } part) part.localScale *= shrink;
+                }
             }
             MoveSpray(look, delta, BurstSeconds);
         }
@@ -636,8 +692,11 @@ public static class GildebloonLook
         hidden.Clear();
     }
 
-    /// <summary>Takes every look off, at the end of a match</summary>
-    private static void ClearAll()
+    /// <summary>
+    /// Takes every look off, at the end of a match and as one starts: a restart or a retry goes straight to the next, and
+    /// an end still playing would be seen on its map
+    /// </summary>
+    internal static void ClearAll()
     {
         Spawned.Clear();
         AcidModels.Clear();
@@ -916,12 +975,13 @@ public static class GildebloonLook
     {
         var coin = look.Ring != null && look.Ring.childCount > 0 ? look.Ring.GetChild(0) : null;
         if (look.Look == null) return;
-        var template = coin != null ? coin.gameObject : CoinFor(look.Look);
+        var template = coin != null ? coin.gameObject : CoinFor(look, look.Look);
         if (template == null) return;
+        var parent = look.Coins != null ? look.Coins : look.Look.transform;
         for (var i = 0; i < count; i++)
         {
             var angle = i * Mathf.PI * 2 / count;
-            var copy = Object.Instantiate(template, look.Look.transform, false).transform;
+            var copy = Object.Instantiate(template, parent, false).transform;
             copy.localPosition = new Vector3(0, 0.9f, 0);
             copy.localScale = coin != null ? coin.localScale : new Vector3(0.16f, 1, 0.16f);
             var speed = 1.8f + (i % 3) * 0.4f;
@@ -930,15 +990,34 @@ public static class GildebloonLook
     }
 
     /// <summary>A coin for a look without a ring of coins (a Tax Collector's)</summary>
-    private static GameObject? CoinFor(GameObject root)
+    private static GameObject? CoinFor(Shown look, GameObject root)
     {
-        var hull = Find(root, "Hull");
-        var renderer = hull != null ? hull.GetComponent<MeshRenderer>() : null;
-        if (renderer == null) return null;
+        Material? material;
+        if (look.ModelledCollector)
+        {
+            // Its material has the body's colours, not a coin's; the coins at the seized towers have the right one
+            material = GildebloonSeizeLook.Material("Gold");
+            if (material == null) return null;
+            if (look.Coins == null)
+            {
+                // The sizes and speeds of the coins are for the older look, which is longer in its own units
+                look.Coins = new GameObject(CoinsName).transform;
+                look.Coins.SetParent(root.transform, false);
+                look.Coins.localScale = Vector3.one * (GildebloonBody.CollectorModelLength / CollectorModelLength);
+            }
+        }
+        else
+        {
+            var hull = Find(root, "Hull");
+            var renderer = hull != null ? hull.GetComponent<MeshRenderer>() : null;
+            if (renderer == null) return null;
+            material = renderer.sharedMaterial;
+        }
+
         var coin = new GameObject("Coin");
-        coin.transform.SetParent(root.transform, false);
+        coin.transform.SetParent(look.Coins != null ? look.Coins : root.transform, false);
         coin.AddComponent<MeshFilter>().sharedMesh = MeshFor("Gold_Coin", "cylinder", [16, 1, 0.15f]);
-        coin.AddComponent<MeshRenderer>().sharedMaterial = renderer.sharedMaterial;
+        coin.AddComponent<MeshRenderer>().sharedMaterial = material;
         coin.SetActive(false);
         return coin;
     }

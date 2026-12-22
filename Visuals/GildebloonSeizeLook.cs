@@ -405,7 +405,7 @@ public static class GildebloonSeizeLook
     /// The look's material for a texture, made from the map's own like the pile of money, but drawn after the map,
     /// the towers and the bloons, so nothing covers the padlocks and the ring
     /// </summary>
-    private static Material? Material(string key)
+    internal static Material? Material(string key)
     {
         if (OnTop.TryGetValue(key, out var made) && made != null) return made;
         var map = BossScreen.MapRoot();

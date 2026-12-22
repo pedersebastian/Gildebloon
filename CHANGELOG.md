@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The README says how to install the mod, and no longer that it isn't released.
 
+### Fixed
+
+- Gildebloon bursts into coins where it was beaten. Before, its end played far off the map and it just disappeared.
+  Its end after a leak is on the map too, but the Game Over screen covers most of it (#51).
+- An animation waiting its turn when Gildebloon goes no longer plays after its end (#37).
+- A Tax Collector that is beaten or leaks shrinks away in a spray of coins (#41).
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

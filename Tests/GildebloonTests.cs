@@ -475,6 +475,149 @@ public class GildebloonLookTest : GildebloonTest
 }
 
 /// <summary>
+/// Its ends play on the map, where it was last seen, and not where the game puts a gone bloon's display (#51): a Tax
+/// Collector's burst with its coins (#41), Death and Payout when it is beaten, Escape when it leaks and the match is over
+/// </summary>
+public class GildebloonEndTest : GildebloonTest
+{
+    /// <summary>How far from where it was last seen an end may be: a frame or two of moving</summary>
+    private const float Near = 25;
+
+    protected override IEnumerator RunOn()
+    {
+        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 2, SpawnRounds = "40,41"};
+        var dcm = WeakBossDcm();
+        dcm.startRules.cash = 100_000;
+        dcm.bloonModifiers.healthMultipliers.boss = 1;
+        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
+
+        // A Tax Collector
+        InGame.instance.SpawnBloons(Gildebloon.CollectorKinds[0].Id, 1, 0);
+        yield return WaitFor(() => GildebloonLook.CollectorLooks > 0, "The Tax Collector's look", 10);
+        yield return new WaitForSecondsRealtime(1);
+        var collector = InGame.instance.GetBloons().First(bloon => Gildebloon.IsCollector(bloon.bloonModel.id));
+        var at = collector.GetUnityDisplayNode()!.transform.position;
+        collector.Destroy();
+        yield return WaitForEachFrame(() => GildebloonLook.Ends.Count > 0, "The Tax Collector's burst", 3);
+        var first = GildebloonLook.Ends[0];
+        yield return new WaitForSecondsRealtime(0.4f);
+        var later = GildebloonLook.Ends[0];
+        Log($"Tax Collector last at {at}, bursts at {first.Position}, {first.Coins} coins, part {first.PartScale:0.00} -> {later.PartScale:0.00}");
+        Assert(Vector3.Distance(at, first.Position) < Near, $"It bursts where it was: {first.Position}, it was at {at}");
+        Assert(first.Coins > 0, "Coins fly from it");
+        Assert(later.PartScale < first.PartScale * 0.8f, "Its parts shrink away");
+        yield return Screenshot("gildebloon-collector-end");
+        yield return WaitFor(() => GildebloonLook.Ends.Count == 0, "The burst being taken away", 5);
+
+        // Beaten by a tower
+        manager.SpawnBoss(1, false);
+        yield return WaitFor(() => manager.CurrentBoss != null && GildebloonLook.Look != null, "Tier 1's look", 10);
+        yield return new WaitForSecondsRealtime(3);
+        var boss = manager.CurrentBoss!;
+        var tower = InGame.instance.GetGameModel().GetTowerFromId("DartMonkey");
+        MakeStrong(tower);
+        CreateTowerAt(InGame.instance.bridge, Vector2.zero, tower, costOverride: 0);
+        yield return WaitForEachFrame(() =>
+        {
+            // once it is beaten the game has moved its display off the map
+            if (boss.IsDestroyed || boss.health <= 0) return true;
+            if (GildebloonLook.Look != null) at = GildebloonLook.Look.transform.position;
+            return false;
+        }, "Gildebloon beaten", 60);
+        yield return CheckEnd("Death", at);
+        yield return new WaitForSecondsRealtime(0.8f);
+        yield return Screenshot("gildebloon-death");
+        yield return WaitFor(() => GildebloonLook.Ends.Any(end => end.Animation == "Payout"), "The Payout after Death", 8);
+        yield return CheckEnd("Payout", at);
+        yield return WaitFor(() => GildebloonLook.Ends.All(end => end.Animation == null), "The Payout being taken away", 8);
+
+        // Leaked: the match is over and the game's time stands still, but it still gets away
+        foreach (var strong in InGame.instance.bridge.Simulation.towerManager.GetTowers().ToList()) strong.Destroy();
+        manager.SpawnBoss(2, false);
+        yield return WaitFor(() => manager.CurrentBoss != null && GildebloonLook.Look != null, "Tier 2's look", 10);
+        yield return new WaitForSecondsRealtime(1);
+        boss = manager.CurrentBoss!;
+        var path = boss.path;
+        var arrived = at = GildebloonLook.Look!.transform.position;
+        // It leaks some 160 before the path's end here (measured 2026-12-22). Its display follows a jump only when the
+        // simulation has run a little, so it goes the last bit in small steps.
+        boss.SetPath(path, path.Length - 200, true);
+        yield return new WaitForSecondsRealtime(1);
+        for (var step = 0; step < 100 && !boss.IsDestroyed; step++)
+        {
+            boss.SetPath(path, boss.DistanceTraveled + 2, true);
+            var wait = Time.realtimeSinceStartup;
+            while (!boss.IsDestroyed && Time.realtimeSinceStartup - wait < 0.05f)
+            {
+                if (GildebloonLook.Look != null) at = GildebloonLook.Look.transform.position;
+                yield return null;
+            }
+        }
+        Assert(boss.IsDestroyed, "It leaked");
+        Assert(Vector3.Distance(arrived, at) > 2 * Near, $"Its look came along to the exit: {arrived} -> {at}");
+        yield return CheckEnd("Escape", at);
+        AssertEquals(Time.timeScale, 0f, "The match is over");
+        yield return new WaitForSecondsRealtime(0.8f);
+        yield return Screenshot("gildebloon-escape");
+        yield return WaitFor(() => GildebloonLook.Ends.Count == 0, "Escape playing to its end", 6);
+        yield return ToMainMenu();
+    }
+
+    private IEnumerator CheckEnd(string animation, Vector3 at)
+    {
+        yield return WaitForEachFrame(() => GildebloonLook.Ends.Any(end => end.Animation == animation), animation, 3);
+        var position = GildebloonLook.Ends.First(end => end.Animation == animation).Position;
+        Log($"{animation} at {position}, last seen at {at}");
+        Assert(Vector3.Distance(at, position) < Near, $"{animation} plays where it was: {position}, it was at {at}");
+    }
+}
+
+/// <summary>
+/// A restart takes its end away and starts none: with Gildebloon on the map, and while it still gets away after a leak.
+/// Now that the ends are on the map (#51) one left over would be seen in the new match
+/// </summary>
+public class GildebloonEndRestartTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        var dcm = WeakBossDcm();
+        dcm.bloonModifiers.healthMultipliers.boss = 1;
+        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+        var left = new System.Collections.Generic.List<string>();
+        foreach (var leaked in new[] {false, true})
+        {
+            var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
+            manager.SpawnBoss(1, false);
+            yield return WaitFor(() => manager.CurrentBoss != null && GildebloonLook.Look != null, "Its look", 10);
+            yield return new WaitForSecondsRealtime(1);
+            if (leaked)
+            {
+                manager.CurrentBoss!.Leaked();
+                yield return WaitForEachFrame(() => GildebloonLook.Ends.Any(end => end.Animation == "Escape"), "Escape", 3);
+            }
+
+            InGame.instance.RunRestart();
+            var most = 0;
+            var last = 0;
+            var start = Time.realtimeSinceStartup;
+            // The frame of the restart itself may still have the old one
+            yield return null;
+            while (Time.realtimeSinceStartup - start < 3)
+            {
+                yield return null;
+                last = GildebloonLook.Ends.Count;
+                most = System.Math.Max(most, last);
+            }
+            Log($"Restart, leaked {leaked}: at most {most} ends after it, {last} after 3 s");
+            if (most > 0) left.Add($"leaked {leaked}: {most}");
+        }
+        AssertEquals(left.Count, 0, $"No end plays after a restart ({string.Join("; ", left)})");
+        yield return ToMainMenu();
+    }
+}
+
+/// <summary>
 /// Losing to Gildebloon: the defeat screen names it and shows its portrait, not Bloonarius's (#25)
 /// </summary>
 public class GildebloonDefeatTest : GildebloonTest

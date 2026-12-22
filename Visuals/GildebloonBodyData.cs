@@ -277,6 +277,8 @@ public sealed class GildebloonClipPlayer
         StartBlend(clip ?? baseClip, clip != null ? time : baseTime);
         clip = next;
         time = 0;
+        // What waited for the animation before it doesn't come after its end (#37); a Payout is queued after Death starts
+        if (Final.Contains(name)) queued = null;
         LastPlayed = name;
         return true;
     }
