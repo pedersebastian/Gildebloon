@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stays on screen while a tower is selected (#27).
 - The Build workflow runs on every push, tag and pull request, and builds against the Custom Boss Challenge release
   that MinCbcVersion names, downloaded from GitHub. Before, it only ran by hand and couldn't build.
+- A release (a tag) is only made when the tag matches the version in ModHelperData.cs and the in-game tests passed on
+  that code, like in Custom Boss Challenge. The build is pinned to the MelonLoader and Mod Helper in thunderstore.toml,
+  and needs Mod Helper 3.6.9, as Custom Boss Challenge 2.18.0 does.
+- The version is 0.1.0, the first release.
 
 ### Fixed
 

@@ -9,6 +9,8 @@
         <Optimize>False</Optimize>
         <DebugType>embedded</DebugType>
         <GenerateActionsWorkflow>false</GenerateActionsWorkflow>
+        <!-- ModMain.cs sets AssemblyVersion from ModHelperData.Version -->
+        <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
         <!-- Built against the CBC in the game's Mods folder; -p:CbcDll=<path> picks another build of it -->
         <Dependencies Condition="'$(CbcDll)' == ''">CustomBossChallenge</Dependencies>
         <CbcRepo Condition="'$(CbcRepo)' == ''">$(MSBuildProjectDirectory)\..\CustomBossChallenge</CbcRepo>
