@@ -89,7 +89,13 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
   away from it did.
 - `Boss/GildebloonBrain.cs` runs each simulation frame (`BossBloonManager.Process`): Toll, Vault (an armour
   layer `GildeVault`), Interest (Elite, not in CHIMPS), seizing Banana Farms at a skull, Tax Collector leaks and the
-  Payout.
+  Payout. It times with CBC's `BossTimer`, dashes by its `DamageShareInLast`, and hears of a skull from `OnSkull` (#25).
+  The skull's invulnerability and Tax Collectors stay the game's own actions on the model: `OnSkull` doesn't make a boss
+  invulnerable, and CBC sends more collectors on tiers 6-10 by growing the spawn action (tier 5's 4 become 6 at tier 6
+  and 14 at tier 10).
+- CBC's `Freeze` and `LockSelling` hold the seized towers. They can't be ended early, and the towers must go free when
+  Gildebloon is beaten, so the brain keeps its own list and asks for two frames at a time (`Hold`). CBC also leaves them
+  out of the round's save, so a tower isn't frozen for good after Retry Last Round.
 - Custom Boss Challenge's boss API sets the game's boss type to "Gildebloon" before each of its tiers spawns, also
   when the whole setup is Gildebloon; `bossData.bossBloon` gets Bloonarius.
 - `Visuals/GildebloonHud.cs` shows the Vault under the boss panel, and what it takes and pays back at the player's own
