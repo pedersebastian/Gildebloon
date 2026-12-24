@@ -18,7 +18,8 @@ namespace GildebloonMod;
 
 /// <summary>
 /// In other languages Gildebloon's texts show every letter, in the right order and in their place: the Repossession
-/// banner with one and with many of everything, the line for a seized tower, and its name on the Game Over screen. The
+/// banner with one and with many of everything, the line for a seized tower, and its name on the Game Over screen. Its
+/// amounts are written like the player's own cash: $12,345, $12.345 or $12 345. The
 /// fonts differ between languages and only have the letters the game itself needs: one they lack shows as a box.
 /// <para>
 /// <c>CBC_LANGUAGES=German,Thai</c> picks the languages, <c>CBC_LANGUAGES=All</c> takes every one the game has
@@ -99,6 +100,7 @@ public class GildebloonLanguageTest : GildebloonTest
         Expect(real.Count == 4 && Same(real[0], title), $"the real banner shows {string.Join(" / ", real)}");
         CheckFont(banner);
         yield return Screenshot($"gildebloon-language-{language}-banner");
+        yield return CheckMoney(banner, real.Count > 1 ? real[1] : "");
 
         // And the longest it can get, in the same frame: one of everything and many of everything
         foreach (var many in new[] {1, 99})
@@ -148,6 +150,41 @@ public class GildebloonLanguageTest : GildebloonTest
                 $"the Game Over screen's {text.name} shows {string.Join(" / ", lines)}");
         }
         yield return Screenshot($"gildebloon-language-{language}-defeat");
+    }
+
+    /// <summary>
+    /// The Vault and the banner write amounts as the game writes the player's cash, spaces and all, in a font that has
+    /// every character of it, and a big one fits in the Vault
+    /// </summary>
+    private IEnumerator CheckMoney(TMP_Text banner, string inBanner)
+    {
+        // The game's text can be a moment behind the cash itself
+        string Cash() => string.Concat(Lines(AssertNotNull(GildebloonHud.CashText(), "The player's cash on the screen")!));
+        string Wanted() => GildebloonHud.Money(Math.Floor(InGame.instance.bridge.GetCash(-1)));
+        for (var start = Time.realtimeSinceStartup; Cash() != Wanted() && Time.realtimeSinceStartup - start < 3;) yield return null;
+        var amount = GildebloonHud.Panel!.transform.Find("Amount").GetComponent<TMP_Text>();
+        var between = GildebloonHud.Money(100_000)[^4];
+        Log($"{language}: the game's cash {Cash()}, the Vault {GildebloonHud.Shown}, between thousands U+{(int) between:X4}");
+        Expect(Cash() == Wanted(), $"the game shows the cash as {Cash()} and Gildebloon as {Wanted()}");
+        Expect(Cash().Length > 5 && Cash()[^4] == between, $"the game's {Cash()} has no U+{(int) between:X4} between thousands");
+        Expect(GildebloonHud.Shown == GildebloonHud.Money(GildebloonBrain.Stolen), $"the Vault shows {GildebloonHud.Shown}");
+        Expect(inBanner.StartsWith("-$", StringComparison.Ordinal) && inBanner.Length > 5 && inBanner[^4] == between,
+            $"the banner shows the amount as {inBanner}");
+
+        foreach (var text in new[] {amount, banner})
+        {
+            var missing = GildebloonHud.Money(1_234_567_890).Distinct().Where(letter => !text.font.HasCharacter(letter, true, false)).ToList();
+            Expect(missing.Count == 0, $"{text.name}'s font {text.font.name} lacks {string.Join(" ", missing.Select(letter => $"U+{(int) letter:X4}"))}");
+        }
+
+        var change = GildebloonHud.Panel.transform.Find("Change").GetComponent<TMP_Text>();
+        foreach (var (text, sign) in new[] {(amount, ""), (change, "+")})
+        {
+            var shown = text.text;
+            text.text = sign + GildebloonHud.Money(999_999_999);
+            CheckText(text, $"Vault's {text.name}", [sign + GildebloonHud.Money(999_999_999)]);
+            text.text = shown;
+        }
     }
 
     /// <summary>The game has the mod's translation for this language, not the English one</summary>

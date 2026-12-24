@@ -6,6 +6,7 @@ using BTD_Mod_Helper.Api.Enums;
 using BTD_Mod_Helper.Extensions;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame.Races;
+using Il2CppAssets.Scripts.Unity.UI_New.InGame.Stats;
 using Il2CppTMPro;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -41,6 +42,9 @@ public static class GildebloonHud
     private static GameObject? panel;
     private static TMP_Text? amount;
     private static TMP_Text? change;
+
+    /// <summary>What <see cref="amount"/> shows, so it is written only when it changes: NaN before the first</summary>
+    private static double amountShown = double.NaN;
 
     /// <summary>
     /// The shield from a skull: a gold bar under the skulls that empties as it is hit (#27). A copy of the bar the game
@@ -109,8 +113,11 @@ public static class GildebloonHud
         // The tower menu covers the boss panel's right end, where the Vault is: the Vault makes way while it is open
         var selected = Il2CppAssets.Scripts.Unity.UI_New.InGame.TowerSelectionMenu.TowerSelectionMenu.instance?.selectedTower != null;
         Panel!.SetActive(!selected);
-        var stolen = "$" + Money(GildebloonBrain.Stolen);
-        if (amount!.text != stolen) amount.text = stolen;
+        if (GildebloonBrain.Stolen != amountShown)
+        {
+            amountShown = GildebloonBrain.Stolen;
+            amount!.text = Money(amountShown);
+        }
         UpdateShield();
 
         var age = Time.unscaledTime - changeStart;
@@ -250,7 +257,7 @@ public static class GildebloonHud
     public static List<string> BannerLines(GildebloonBrain.Repossession repossession)
     {
         var lines = new List<string>();
-        if (repossession.Cash > 0) lines.Add("-$" + Money(repossession.Cash));
+        if (repossession.Cash > 0) lines.Add("-" + Money(repossession.Cash));
         if (repossession.Frozen == 1) lines.Add(GildebloonTexts.GildebloonTowerFrozen.Shown(GildebloonBrain.FreezeSeconds));
         else if (repossession.Frozen > 1) lines.Add(GildebloonTexts.GildebloonTowersFrozen.Shown(repossession.Frozen, GildebloonBrain.FreezeSeconds));
         if (repossession.Farms == 1) lines.Add(GildebloonTexts.GildebloonFarmLocked.Shown(GildebloonBrain.SeizeSeconds));
@@ -261,8 +268,8 @@ public static class GildebloonHud
     /// <summary>The line under the Vault while a seized tower is selected, for tests</summary>
     public static TMP_Text? SeizedLine => seizedLine != null && seizedLine.gameObject.activeSelf ? seizedLine : null;
 
-    /// <summary>Cash the way the game shows it, in any language: "12,345"</summary>
-    private static string Money(double cash) => ((long) Math.Round(cash)).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>Cash the way the game writes the player's own in its language: "$12,345", "$12.345" or "$12 345"</summary>
+    public static string Money(double cash) => "$" + CashDisplay.LocalizeAndFormatCash(Math.Round(cash));
 
     private static TMP_Text? seizedLine;
 
@@ -294,12 +301,12 @@ public static class GildebloonHud
         if (change != null)
         {
             // what went into the Vault, or came out of it
-            change.text = (cash >= 0 ? "+$" : "-$") + Money(Math.Abs(cash));
+            change.text = (cash >= 0 ? "+" : "-") + Money(Math.Abs(cash));
             change.color = cash >= 0 ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 0.55f, 0.45f);
             changeStart = Time.unscaledTime;
         }
 
-        CashPop((cash >= 0 ? "-$" : "+$") + Money(Math.Abs(cash)), cash >= 0 ? new Color(1f, 0.35f, 0.3f) : new Color(0.45f, 1f, 0.4f));
+        CashPop((cash >= 0 ? "-" : "+") + Money(Math.Abs(cash)), cash >= 0 ? new Color(1f, 0.35f, 0.3f) : new Color(0.45f, 1f, 0.4f));
         // a few coins for a small sum, more for a big one; the Payout is a shower
         var coins = cash < 0 ? 14 : Math.Clamp(3 + (int) Math.Log10(Math.Max(1, cash)), 3, 8);
         Fly(coins, cash < 0);
@@ -340,7 +347,7 @@ public static class GildebloonHud
     }
 
     /// <summary>The game's cash at the top left: the text under the lives and cash that shows a dollar amount</summary>
-    private static TMP_Text? CashText()
+    internal static TMP_Text? CashText()
     {
         if (cashText != null && cashText.gameObject != null && cashText.isActiveAndEnabled) return cashText;
         var hud = GameObject.Find(BossScreen.LeftHudPath);
@@ -528,9 +535,9 @@ public static class GildebloonHud
         vault.AddImage(new Info("Coin", -width / 2 + height * 0.6f, 0, height * 0.85f, height * 0.85f), VanillaSprites.GoldenBloonIcon);
         var amountText = vault.AddText(new Info("Amount", height * 0.45f, 0, width - height * 1.3f, height * 0.8f), "", height * 0.5f);
         amountText.Text.color = new Color(1f, 0.85f, 0.3f);
-        amountText.Text.textWrappingMode = TextWrappingModes.NoWrap;
+        ShrinkToFit(amountText.Text);
         var changeText = vault.AddText(new Info("Change", width * 0.5f + height * 1.2f, 0, height * 2.6f, height * 0.8f), "", height * 0.45f);
-        changeText.Text.textWrappingMode = TextWrappingModes.NoWrap;
+        ShrinkToFit(changeText.Text);
         changeText.gameObject.SetActive(false);
 
         panelTemplate = vault.gameObject;
@@ -572,11 +579,20 @@ public static class GildebloonHud
 
         var pop = ModHelperText.Create(new Info("GildebloonCashPop", height * 4, height * 0.9f), "", height * 0.6f);
         pop.transform.SetParent(root, false);
-        pop.Text.textWrappingMode = TextWrappingModes.NoWrap;
+        ShrinkToFit(pop.Text);
         pop.Text.outlineWidth = 0.25f;
         pop.Text.outlineColor = new Color32(40, 20, 0, 255);
         pop.Text.raycastTarget = false;
         popTemplate = pop.gameObject;
+    }
+
+    /// <summary>An amount on one line, smaller when it is too long for its box instead of cut off: "$999,999,999"</summary>
+    private static void ShrinkToFit(TMP_Text text)
+    {
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.fontSizeMax = text.fontSize;
+        text.fontSizeMin = text.fontSize * 0.4f;
+        text.enableAutoSizing = true;
     }
 
     /// <returns>Whether the HUD is on the match's canvas now; not until the template is ready</returns>
@@ -595,6 +611,7 @@ public static class GildebloonHud
         while (above.parent != null && above.parent != canvas.transform) above = above.parent;
         if (above.parent == canvas.transform) panel.transform.SetSiblingIndex(above.GetSiblingIndex() + 1);
         amount = panel.transform.Find("Amount").GetComponent<TMP_Text>();
+        amountShown = double.NaN;
         change = panel.transform.Find("Change").GetComponent<TMP_Text>();
         BuildShield(ui, panel.transform.Find("Coin")?.GetComponent<UnityEngine.UI.Image>());
 

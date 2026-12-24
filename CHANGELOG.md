@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - In Arabic the Repossession banner is the right way up. Before, its lines came in reverse order with `<size=60%>` among
   them, and the title "Repossession!" was cut off.
+- Gildebloon's amounts are written like the player's own cash in every language: `$12.345` in German and `$12 345` in
+  Norwegian, for example. Before, they were always `$12,345`.
+- Very large amounts fit in the Vault and beside it. Before, `$999,999,999` was cut off.
 - The Repossession banner's lines are further apart: in French, Norwegian, Polish and Spanish the accents ran into the line
   above.
 - Tarnish works: hits from the Alchemist do 50% more damage to Gildebloon. The game skipped the bonus, so they did only

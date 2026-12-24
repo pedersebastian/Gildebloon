@@ -107,8 +107,8 @@ public class GildebloonBrainTest : GildebloonTest
         // The banner says what it took, a line each, in the right form
         string Lines(double cash, int frozen, int farms) =>
             string.Join(" / ", GildebloonHud.BannerLines(new GildebloonBrain.Repossession(cash, frozen, farms, 50, boss)));
-        AssertEquals(Lines(2400, 1, 0), $"-$2,400 / {GildebloonTexts.GildebloonTowerFrozen.Shown(GildebloonBrain.FreezeSeconds)}", "One tower");
-        AssertEquals(Lines(2400, 30, 2), $"-$2,400 / {GildebloonTexts.GildebloonTowersFrozen.Shown(30, GildebloonBrain.FreezeSeconds)} / " +
+        AssertEquals(Lines(2400, 1, 0), $"-{GildebloonHud.Money(2400)} / {GildebloonTexts.GildebloonTowerFrozen.Shown(GildebloonBrain.FreezeSeconds)}", "One tower");
+        AssertEquals(Lines(2400, 30, 2), $"-{GildebloonHud.Money(2400)} / {GildebloonTexts.GildebloonTowersFrozen.Shown(30, GildebloonBrain.FreezeSeconds)} / " +
             GildebloonTexts.GildebloonFarmsLocked.Shown(2, GildebloonBrain.SeizeSeconds), "Many towers and farms");
         AssertEquals(Lines(80, 0, 1), $"-$80 / {oneFarm}", "One farm");
         AssertEquals(GildebloonHud.BannerText(new GildebloonBrain.Repossession(80, 0, 0, 50, boss)),
