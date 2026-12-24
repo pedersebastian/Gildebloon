@@ -140,7 +140,7 @@ What could still show of Bloonarius, and how each is handled:
   animation, "Ooze"; the glow's fade baked as a see-through ramp row of kind 3). It sits on the camera, facing it and
   as big as its view: laid on the map's ground it went askew and hid under walls, and the hidden effect's own bounds
   can't size it. The camera stays from match to match, so the glow goes with the map it was put round (and whenever
-  Gildebloon's effects aren't shown): `GildebloonOffTest` checks a normal Boss Challenge has none.
+  Gildebloon's effects aren't shown): `GildebloonNormalChallengeTest` checks a normal Boss Challenge has none.
 - **Its portraits** (`Images/Gildebloon.png`, `Images/GildebloonElite.png`: the boss panel by the skulls, the Boss
   Creator, the banner and the victory screen) are rendered from the Blender body by `tools/blender/build-portraits.py`.
 - **Its own body and animations.** `tools/blender/gildebloon-boss.py` builds a body in the game's style (bold
