@@ -25,4 +25,10 @@ internal static class GildebloonTexts
     public static readonly string GildebloonFarmLocked = Key(nameof(GildebloonFarmLocked), "1 Banana Farm locked for {0} s");
     public static readonly string GildebloonFarmsLocked = Key(nameof(GildebloonFarmsLocked), "{0} Banana Farms locked for {1} s");
     public static readonly string GildebloonSeizedFor = Key(nameof(GildebloonSeizedFor), "Repossessed: {0} s");
+
+    /// <summary>Every text, for tests</summary>
+    public static readonly string[] All =
+    [
+        GildebloonRepossessionTitle, GildebloonTowerFrozen, GildebloonTowersFrozen, GildebloonFarmLocked, GildebloonFarmsLocked, GildebloonSeizedFor
+    ];
 }

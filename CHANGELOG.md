@@ -16,9 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For developers: the in-game tests are in a file for each area instead of one, and there are new ones for Skittish's rest
   between dashes, a shield that is broken or brought back, a Repossession's reach, Elite's thefts, a player with no cash
   and the saved state. A unit test checks that every language has every text.
+- For developers: an in-game test checks Gildebloon's texts in other languages: that every letter shows, in the right order,
+  inside its box and clear of the line under it. `CBC_LANGUAGES` picks the languages.
 
 ### Fixed
 
+- In Arabic the Repossession banner is the right way up. Before, its lines came in reverse order with `<size=60%>` among
+  them, and the title "Repossession!" was cut off.
+- The Repossession banner's lines are further apart: in French, Norwegian, Polish and Spanish the accents ran into the line
+  above.
 - Tarnish works: hits from the Alchemist do 50% more damage to Gildebloon. The game skipped the bonus, so they did only
   their own damage. The README says that the Glue Gunner, whose damage to it is over time, gets no bonus (#61).
 - Every upgrade that can make money does half damage to Gildebloon. Some did all of it: Engineer x-x-4, Heli Pilot x-4-x,

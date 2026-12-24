@@ -203,7 +203,7 @@ public static class GildebloonHud
     private static void OnRepossessed(GildebloonBrain.Repossession repossession)
     {
         if (Panel == null || banner == null) return;
-        banner.text = BannerText(repossession);
+        FillBanner(repossession);
         bannerStart = Time.unscaledTime;
         Repossessions++;
 
@@ -223,6 +223,17 @@ public static class GildebloonHud
         var height = Canvas().rect.height;
         banner.rectTransform.anchoredPosition = new Vector2(0, height * (top ? 0.22f : -0.24f));
         BannerOnTop = top;
+    }
+
+    /// <summary>
+    /// Puts what a Repossession took in the banner. Not through its <c>text</c>: there the game turns a text that starts
+    /// with an Arabic letter around, lines, <c>&lt;size&gt;</c> and all, and the title ended up at the bottom, cut off.
+    /// The mod's Arabic is in the order it shows already (<see cref="GildebloonTexts.Shown"/>), so it is laid out as it is.
+    /// </summary>
+    public static void FillBanner(GildebloonBrain.Repossession repossession)
+    {
+        banner!.SetText(BannerText(repossession));
+        banner.isRightToLeftText = false;
     }
 
     /// <summary>Whether the last banner went on the top half of the screen, for tests</summary>
@@ -532,7 +543,8 @@ public static class GildebloonHud
         bannerText.transform.SetParent(root, false);
         bannerText.Text.color = new Color(1f, 0.82f, 0.25f);
         bannerText.Text.textWrappingMode = TextWrappingModes.NoWrap;
-        bannerText.Text.lineSpacing = 12;
+        // room for É and Å under the line above
+        bannerText.Text.lineSpacing = 24;
         bannerText.Text.outlineWidth = 0.25f;
         bannerText.Text.outlineColor = new Color32(70, 40, 0, 255);
         bannerText.Text.raycastTarget = false;
