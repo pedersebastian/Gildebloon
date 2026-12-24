@@ -446,3 +446,66 @@ public class GildebloonReachTest : GildebloonTest
         yield return ToMainMenu();
     }
 }
+
+/// <summary>
+/// The damage of Tarnish and of the guard against cash towers (#61): a hit of an acid tower does
+/// <see cref="Gildebloon.AcidDamage"/> times its damage to Gildebloon, one of a tower that makes cash
+/// <see cref="Gildebloon.CashTowerDamage"/>, another tower's what it says. On every projectile that has one of them the
+/// game is told to use its modifiers, without which it skips them.
+/// </summary>
+[FullSuiteOnly("three games, a tower's hits in each")]
+public class GildebloonTowerDamageTest : GildebloonTest
+{
+    private const int Damage = 100;
+
+    protected override IEnumerator RunOn()
+    {
+        var checkedModels = false;
+        foreach (var (name, factor) in new[] {("Alchemist", Gildebloon.AcidDamage), ("EngineerMonkey-004", Gildebloon.CashTowerDamage), ("DartMonkey", 1f)})
+        {
+            yield return SpawnGildebloon(0, health: 5);
+            var match = InGame.instance.GetGameModel();
+            if (!checkedModels) CheckModels(match);
+            checkedModels = true;
+
+            var boss = CurrentBoss;
+            boss.SetPath(boss.path, 500, true);
+            yield return new WaitForSecondsRealtime(0.3f);
+            // the match's own model, which the game builds the tower from
+            var model = match.GetTowerFromId(name);
+            foreach (var damage in model.GetDescendants<Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModel>().ToList())
+            {
+                damage.damage = Damage;
+                damage.immuneBloonProperties = Il2Cpp.BloonProperties.None;
+            }
+
+            var health = boss.health;
+            CreateTowerAt(InGame.instance.bridge, new Vector2(boss.Position.X + 20, boss.Position.Y + 10), model, costOverride: 0);
+            yield return WaitForEachFrame(() => boss.health < health, $"A hit of the {name}", 20);
+            Log($"a {Damage}-damage hit of the {name}: {health - boss.health}");
+            AssertEquals(health - boss.health, (int) (Damage * factor), $"What a {Damage}-damage hit of the {name} does");
+            yield return ToMainMenu();
+        }
+    }
+
+    private void CheckModels(Il2CppAssets.Scripts.Models.GameModel match)
+    {
+        var (tarnished, guarded) = (0, 0);
+        foreach (var tower in match.towers)
+        {
+            foreach (var projectile in tower.GetDescendants<Il2CppAssets.Scripts.Models.Towers.Projectiles.ProjectileModel>().ToList())
+            {
+                var names = projectile.GetBehaviors<Il2CppAssets.Scripts.Models.Towers.Projectiles.Behaviors.DamageModifierForTagModel>()
+                    .Select(modifier => modifier.name).ToList();
+                var tarnish = names.Any(name => name.EndsWith(Gildebloon.Tarnish));
+                var guard = names.Any(name => name.EndsWith(Gildebloon.CashResistance));
+                if (tarnish) tarnished++;
+                if (guard) guarded++;
+                if (tarnish || guard) Assert(projectile.hasDamageModifiers, $"The game uses the damage modifiers of {tower.name}'s {projectile.id}");
+            }
+        }
+
+        Log($"projectiles with Tarnish {tarnished}, with the guard {guarded}");
+        Assert(tarnished > 0 && guarded > 0, "Projectiles with Tarnish and with the guard");
+    }
+}

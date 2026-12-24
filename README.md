@@ -36,7 +36,8 @@ bonus if you beat it. The numbers below are its own, before any changes you make
   costs you. Stolen cash does not count as spent in Least Cash.
 - **Skittish:** if it loses 10% of its full health within one second, it dashes ahead along the track. It can do this at
   most once every 3 seconds. Near the exit the dash is shorter or doesn't come, so it never dashes out.
-- **Tarnish:** hits from the Alchemist and the Glue Gunner do 50% more damage to it. Damage over time gets no bonus.
+- **Tarnish:** hits from the Alchemist do 50% more damage to it. Damage over time gets no bonus, and that is what the
+  Glue Gunner does to it.
 - **Guarding its gold:** upgrades that can make money (for example Supply Drop, Merchantman or Rubber to Gold) do only
   half damage to it, and so do towers in range of a Monkey Town.
 - **Interest (Elite only, not in CHIMPS):** when nothing has hit it for 2 seconds, the cash in its Vault grows by 1%

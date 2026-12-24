@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Tarnish works: hits from the Alchemist do 50% more damage to Gildebloon. The game skipped the bonus, so they did only
+  their own damage. The README says that the Glue Gunner, whose damage to it is over time, gets no bonus (#61).
+- Every upgrade that can make money does half damage to Gildebloon. Some did all of it: Engineer x-x-4, Heli Pilot x-4-x,
+  Super Monkey 4-x-x, Druid x-4-x, Desperado x-4-x, the Sniper paragon and Obyn from level 5 (#61).
 - Gildebloon bursts into coins where it was beaten. Before, its end played far off the map and it just disappeared.
   Its end after a leak is on the map too, but the Game Over screen covers most of it (#51).
 - An animation waiting its turn when Gildebloon goes no longer plays after its end (#37).

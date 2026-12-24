@@ -84,7 +84,10 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
   (Supply Drop), a Heli Pilot from x-4-x, an Engineer from x-x-4 (Bloon Trap), a Buccaneer from x-x-3 (Merchantman),
   an Alchemist from x-x-3 (Rubber to Gold), a Super Monkey from 4-x-x, a Druid from x-4-x, a Desperado's x-4-x, the
   paragons that make cash, Benjamin and Obyn's levels that do. Their projectiles get a `DamageModifierForTagModel`
-  (x0.5) for its tag, like Tarnish. Towers in a Monkey Town's reach (a Monkey Village x-x-3 or more, whose pops are
+  (x0.5) for its tag, like Tarnish. The game skips a projectile's modifiers while its `hasDamageModifiers` is false, and
+  CBC 2.18.0's `AddDamageModifierForTag` leaves it as it was, so `Gildebloon.ChangeMatch` sets it (#61;
+  `GildebloonTowerDamageTest`). A Glue Gunner 2-0-0, 3-0-0, 4-0-0, 5-0-0 and 0-0-5 did only damage over time to it, which
+  gets no bonus (2026-12-24). Towers in a Monkey Town's reach (a Monkey Village x-x-3 or more, whose pops are
   worth more) do half too: the Monkey Town gets a `DamageModifierSupportModel` with the same modifier, unique, so two
   Monkey Towns don't halve it twice. `GildebloonCashGuardTest`: a Sniper beside a Monkey Town did 57 % of what one
   away from it did.
@@ -256,7 +259,7 @@ default round's RBE (`UnitTests/GildebloonRoundsTests`).
 
 A throwaway in-game probe, not kept as a test, checked what the tests don't: Elite's Interest (the Vault grew 303 ->
 315 in 4 s without a theft), the CHIMPS payout (x1), Skittish (one 12 % hit: one dash of 60), Tarnish (an Alchemist's
-100-damage potion did 150, a dart 100), a leaking Tax Collector (takes 5 % of the cash and no lives, also with 50
+100-damage potion did 150, a dart 100; on 2026-12-24 it did 100, see #61), a leaking Tax Collector (takes 5 % of the cash and no lives, also with 50
 lives) and Retry Last Round after Gildebloon leaked (offered, and Gildebloon comes back with its Vault and shield).
 
 It found that a leaking Gildebloon counted as beaten (and paid out, so no retry was offered): the game takes a boss

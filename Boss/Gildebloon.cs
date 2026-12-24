@@ -172,8 +172,23 @@ public static class Gildebloon
     public static void ChangeMatch(BossModelContext context)
     {
         // Every attack of the acid towers, at every upgrade, does more damage to bloons with Gildebloon's tag
-        context.AddDamageModifierForTag(tower => System.Array.IndexOf(AcidTowers, tower.baseId) >= 0, Tarnish, Tag, AcidDamage);
+        AddDamageModifier(context, tower => System.Array.IndexOf(AcidTowers, tower.baseId) >= 0, Tarnish, AcidDamage);
         AddCashResistance(context);
+    }
+
+    /// <summary>
+    /// Makes the hits of the towers that pass <paramref name="where"/> do <paramref name="multiplier"/> times their damage to
+    /// Gildebloon. The game skips a projectile's damage modifiers while its <c>hasDamageModifiers</c> is false, and CBC
+    /// 2.18.0 leaves it as it was: an Alchemist's hit got no bonus (#61)
+    /// </summary>
+    private static void AddDamageModifier(BossModelContext context, System.Func<Il2CppAssets.Scripts.Models.Towers.TowerModel, bool> where,
+        string name, float multiplier)
+    {
+        // Looking for the towers goes through all their models, so only once
+        var towers = context.Towers(where);
+        var names = towers.Select(tower => tower.name).ToHashSet();
+        context.AddDamageModifierForTag(tower => names.Contains(tower.name), name, Tag, multiplier);
+        foreach (var projectile in towers.SelectMany(context.DamagingProjectiles)) projectile.hasDamageModifiers = true;
     }
 
     /// <summary>Whether a tower model's attacks have Tarnish (<see cref="ChangeMatch"/>), for tests</summary>
@@ -316,7 +331,7 @@ public static class Gildebloon
     /// <summary>See <see cref="CashTowerDamage"/>. Safe to call again.</summary>
     private static void AddCashResistance(BossModelContext context)
     {
-        context.AddDamageModifierForTag(tower => !IsMonkeyTown(tower) && MakesCash(tower), CashResistance, Tag, CashTowerDamage);
+        AddDamageModifier(context, tower => !IsMonkeyTown(tower) && MakesCash(tower), CashResistance, CashTowerDamage);
 
         // The towers in a Monkey Town's reach do less to Gildebloon; one Monkey Town's is enough (unique)
         foreach (var town in context.Towers(IsMonkeyTown))
