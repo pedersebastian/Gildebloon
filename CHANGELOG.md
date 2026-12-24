@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the saved state. A unit test checks that every language has every text.
 - For developers: an in-game test checks Gildebloon's texts in other languages: that every letter shows, in the right order,
   inside its box and clear of the line under it. `CBC_LANGUAGES` picks the languages.
+- Custom Boss Challenge's website is given Gildebloon's portraits and a link to this mod, and is no longer told to hide it
+  (#47).
 
 ### Fixed
 
