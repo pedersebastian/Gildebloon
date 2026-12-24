@@ -105,6 +105,9 @@ tests run with CBC's script, from CBC's folder:
 pwsh -File .github/scripts/Run-InGameTests.ps1 -Language English -Suite full -Mod Gildebloon
 ```
 
+`GildebloonLanguageTest` checks the texts in the languages that are hardest to fit. Set `CBC_LANGUAGES` for others, a few at
+a time so that a crash doesn't cost the whole run: `$env:CBC_LANGUAGES = "Dutch,English,Finnish,French"`, or `All`.
+
 `UnityProject/Assets/Editor/BuildGildebloon.cs` (the layout and textures; the portraits come from
 `tools/blender/build-portraits.py`) needs CBC's Unity project: copy it to `UnityProject/Assets/Editor` there, run it as CBC's CONTRIBUTING.md runs `BuildTierLook`, but with
 `-executeMethod BuildGildebloon.Build` and without `-nographics`, and move the new files from CBC's `Bundles/` and
