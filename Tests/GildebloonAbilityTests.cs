@@ -509,3 +509,45 @@ public class GildebloonTowerDamageTest : GildebloonTest
         Assert(tarnished > 0 && guarded > 0, "Projectiles with Tarnish and with the guard");
     }
 }
+
+/// <summary>
+/// The shield is the same share of its health whatever the challenge sets the bosses' health to: at the most with a lot of
+/// cash, and less with little
+/// </summary>
+[FullSuiteOnly("brings four Gildebloons to a skull")]
+public class GildebloonShieldHealthTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        foreach (var (health, elite) in new[] {(0.5f, false), (2f, false), (5f, true), (30f, false)})
+        {
+            yield return SpawnGildebloon(1_000_000, elite, health);
+            var boss = CurrentBoss;
+            var skulls = elite ? Gildebloon.EliteSkulls : Gildebloon.Skulls;
+            var full = (float) boss.bloonModel.maxHealth;
+            boss.SetHealth((int) (full * (skulls[0] - 0.01f)));
+            yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) > 0, "The shield of the first skull", 10);
+            var most = elite ? GildebloonBrain.EliteSkullShield : GildebloonBrain.SkullShield;
+            Log($"health x{health}: {full}, shield {GildebloonBrain.Armour(boss)}");
+            Assert(Math.Abs(GildebloonBrain.Armour(boss) / full - most) < 0.002, $"Health x{health}: a rich player's shield is {most:P0} of it: {GildebloonBrain.Armour(boss)} of {full}");
+
+            // The second skull with the first one's shield still up
+            InGame.instance.bridge.SetCash(4000, -1);
+            var (before, stolen) = (GildebloonBrain.Armour(boss), GildebloonBrain.TotalStolen);
+            yield return new WaitForSecondsRealtime(3.5f);
+            boss.SetHealth((int) (full * (skulls[1] - 0.01f)));
+            var banners = GildebloonHud.Repossessions;
+            yield return WaitForEachFrame(() => GildebloonHud.Repossessions > banners, "The second skull", 10);
+            var added = (GildebloonBrain.Armour(boss) - before) / full;
+            Log($"health x{health}: {GildebloonBrain.TotalStolen - stolen} taken since, {added:0.0000} of its health more shield");
+            Assert(added > 0 && added < most, $"Health x{health}: a little cash gives a little more shield: {added:0.0000}");
+            poor.Add(added / (elite ? GildebloonBrain.EliteSkullShare * GildebloonBrain.EliteShieldPerCash[0] / Gildebloon.EliteHealth[0]
+                : GildebloonBrain.SkullShare * GildebloonBrain.ShieldPerCash[0] / Gildebloon.Health[0]) / 4000);
+            yield return ToMainMenu();
+        }
+        // the Tolls since then took a little of the 4000
+        foreach (var share in poor) Assert(share > 0.85 && share < 1.01, $"A dollar gives the same share of its health at every setting: {string.Join(", ", poor.Select(p => $"{p:0.00}"))}");
+    }
+
+    private readonly System.Collections.Generic.List<double> poor = new();
+}

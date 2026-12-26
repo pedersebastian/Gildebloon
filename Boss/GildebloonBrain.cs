@@ -136,6 +136,12 @@ public static class GildebloonBrain
         /// <summary>When the shield goes if it isn't broken, how much it had, and how far it had come last frame</summary>
         public readonly BossTimer Shield = new();
         public float ShieldMax;
+
+        /// <summary>
+        /// What the game multiplies a new armour layer by: the challenge's setting for the bosses' health. So a dollar gives
+        /// the same share of its health at every setting.
+        /// </summary>
+        public float ShieldScale = 1;
         public float Distance;
     }
 
@@ -471,30 +477,35 @@ public static class GildebloonBrain
     private static void AddShield(Bloon boss, Vault current, double cash, double maxShare)
     {
         var amount = (int) Math.Round(cash * ShieldPerCashFor(current.Elite, current.Tier));
-        amount = Math.Min(amount, (int) Math.Ceiling(boss.bloonModel.maxHealth * maxShare));
-        amount = Math.Min(amount, ShieldCap(boss) - (int) Math.Ceiling(Armour(boss)));
         if (amount <= 0) return;
 
-        BloonArmour? layer = null;
-        if (boss.armour != null)
-        {
-            foreach (var existing in boss.armour)
-            {
-                if (existing.id == VaultArmour) layer = existing;
-            }
-        }
-
-        if (layer != null)
-        {
-            layer.amount += amount;
-            layer.original = Math.Max(layer.original, layer.amount);
-        }
-        else
+        var before = Armour(boss);
+        var layer = VaultLayer(boss);
+        if (layer == null)
         {
             boss.AddArmourLayer(new BloonArmour {id = VaultArmour, amount = amount, original = amount});
+            layer = VaultLayer(boss);
+            if (layer == null) return;
+            current.ShieldScale = layer.amount / (float) amount;
+            before = 0;
         }
 
+        // The caps are shares of the health it has, so they come after the game's scaling: before it, a boss with twice the
+        // health had a shield of twice the share, and one with half the health half of it (2026-12-26)
+        var added = Math.Min(Math.Round(amount * (double) current.ShieldScale), Math.Ceiling(boss.bloonModel.maxHealth * maxShare));
+        layer.amount = (int) Math.Min(before + added, Math.Max(before, ShieldCap(boss)));
+        layer.original = Math.Max((int) before, layer.amount);
         current.Armour = Armour(boss);
+    }
+
+    private static BloonArmour? VaultLayer(Bloon boss)
+    {
+        if (boss.armour == null) return null;
+        foreach (var layer in boss.armour)
+        {
+            if (layer.id == VaultArmour) return layer;
+        }
+        return null;
     }
 
     /// <summary>Seizes the towers near the boss</summary>

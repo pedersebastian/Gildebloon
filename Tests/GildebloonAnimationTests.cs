@@ -305,7 +305,12 @@ public class GildebloonTarnishTest : GildebloonTest
         // Tarnish is the match's, not the game's (#11)
         Assert(Gildebloon.HasTarnish(InGame.instance.GetGameModel().GetTowerFromId("Alchemist")), "The match's Alchemist has Tarnish");
         CreateTowerAt(bridge, new Vector2(position.X + 20, position.Y + 25), InGame.instance.GetGameModel().GetTowerFromId("Alchemist"), costOverride: 0);
-        yield return WaitFor(() => GildebloonLook.TarnishHits > before, "An Alchemist's hit tarnishing it", 40);
+        var (boss, health) = (manager.CurrentBoss!, manager.CurrentBoss!.health);
+        for (var start = Time.realtimeSinceStartup; GildebloonLook.TarnishHits == before && Time.realtimeSinceStartup - start < 40;) yield return null;
+        // it didn't come once in a full run (2026-12-26) and did in ten runs after: what to look at if it happens again
+        Assert(GildebloonLook.TarnishHits > before, $"An Alchemist's hit tarnishes it: health {health} -> {boss.health}, gone {boss.IsDestroyed}, " +
+            $"at {boss.DistanceTraveled:0}, shield {GildebloonBrain.Armour(boss)}, the Alchemist dealt " +
+            string.Join(", ", bridge.Simulation.towerManager.GetTowersByBaseId("Alchemist").ToList().Select(tower => tower.damageDealt)));
         Log($"tarnished {GildebloonLook.TarnishHits - before} times, last animation {GildebloonLook.LastAnimation}");
         yield return ToMainMenu();
     }
