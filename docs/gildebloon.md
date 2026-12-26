@@ -1,112 +1,105 @@
-# Gildebloon (#25): design notes and findings
+# How Gildebloon is made
 
-> Written while Gildebloon was part of Custom Boss Challenge; it is its own mod since CBC's #376. Paths under
-> `Config/` are now in `Boss/` (the round set in `RoundSets/`), and issue numbers are CBC's.
+Gildebloon is a golden vault that steals cash, hides behind a shield made of it and pays it back when it is beaten. Custom
+Boss Challenge (CBC) finds it through its boss API and shows it in the Boss Creator. It has no switch or setting of its own:
+its models are in every game, and a match only spawns it when the setup asks for it. What was tried, measured and changed on
+the way is in [history.md](history.md), and how to build and test it in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-Gildebloon is the mod's own boss: a golden vault that steals cash, hides behind a shield made of it and pays it back
-when it is beaten. Custom Boss Challenge finds it through the boss API (`GildebloonBoss`) and shows it in the Boss
-Creator. It has no switch or setting of its own: its models are in every game, and a match only spawns it when the
-setup asks for it.
+Issue numbers from its time as a part of CBC (#25, #235, #291, #363 to #388) are CBC's; the others are this repository's.
 
-## Spike findings (BTD6 57.4, 2026-11-18)
+| Where | What |
+|---|---|
+| `Boss/GildebloonBoss.cs` | what CBC asks a boss mod for: names, numbers, rounds and the hooks that lead to the rest |
+| `Boss/Gildebloon.cs` | the models of its tiers and Tax Collectors, and what it changes on the towers |
+| `Boss/GildebloonBrain.cs` | what it does in a match: Toll, Vault, shield, dash, Repossession, Interest, Payout |
+| `Visuals/GildebloonHud.cs` | the Vault, the shield bar, the banner and the amounts at the player's cash |
+| `Visuals/GildebloonLook.cs`, `GildebloonBody*.cs` | its body, its animations and what towers put on it |
+| `Visuals/GildebloonSeizeLook.cs`, `GildebloonPadlock.cs` | the ring, the coins and the padlocks of a Repossession |
+| `Visuals/GildebloonMapLook.cs`, `GildebloonMapOoze.cs`, `GildebloonPileMesh.cs` | the pile of money and the glow round the map |
+| `RoundSets/gildebloon.json` | Gold Rush, its own rounds |
 
-Measured with a throwaway in-game test.
+## Its models
 
-- **Own boss type works.** Adding a cloned boss model `Gildebloon1` to the match's GameModel (in `OnNewGameModel`)
-  and setting `Simulation.model.bossBloonType = "Gildebloon"` right before `BossBloonManager.SpawnBoss(1, false)`
-  spawns `Gildebloon1` with the model's health. No errors were logged and the game's boss panel shows. The game sets
-  `bossBloonType` from `InGameData.bossData.bossBloon` *after* `OnNewGameModel`, so the type must be set right before
-  each spawn (as `Patches.MixedBosses` does), not in `OnNewGameModel`. `bossData.bossBloon` stays a game boss
-  (Bloonarius), which keeps the game's boss panel and leaderboard code on known data.
-- **Victory, defeated tiers and ranked time** work for the cloned boss as for a game boss (`gameWon`, tier 1
-  defeated, `GetBossTotalCompletionTime` counted).
-- **Cash.** In single player the only cash manager has index **-1**, not 0 (`Simulation.GetCash(0)` throws "No Cash
-  Manager for Index: 0"). `Simulation.RemoveCash(amount, CashType.Normal, -1, CashSource.Normal)` and
-  `AddCash(amount, CashType.Normal, -1, CashSource.Normal, null, false)` work. Neither changes `cashSpent`, so stealing
-  doesn't count against Least Cash.
-- **Shield at runtime.** `Bloon.AddArmourLayer(new BloonArmour {id, amount, original})` gives a live boss armour
-  (`HasArmour`, `CurrentArmourAmount`, `CurrentArmourProportion`). This is the Vault.
+`Gildebloon1` to `5` and `GildebloonElite1` to `5` are made from Bloonarius's models with Bloonarius's spew, spawns and bleed
+taken out. The four Tax Collectors are gold copies of a MOAB, BFB, ZOMG and fortified ZOMG. CBC makes tiers 6 to 10 from
+tier 5. They are added to the game's model at the main menu and to each custom match's model, with Gildebloon in the match or
+not. The towers change only in the model of a match that has Gildebloon in it (#11).
 
-## Why not a new BossType
+The skull is the game's own trigger: 3 s in which it can't be hurt, with Blastapopoulos's actions for it, and the Tax
+Collectors. It has `preventFallthrough` like the game's bosses, so no single hit takes it past a skull.
 
-The game's `BossType` enum can't get a value. The mod uses `(BossType) 100` with the name "Gildebloon"
-(`Config.BossList`), writes it by name in files and codes (`Persistence.BossNameConverter`) and routes every
-boss name through `BossList.Name`. The game itself only ever sees the string `bossBloonType` and model ids
-`Gildebloon1`..`Gildebloon5`, `GildebloonElite1`..`GildebloonElite5`.
+Some things the game has for this do nothing on a boss, so they are the mod's own: `DamageTakenTriggerModel` and
+`DashForwardsActionModel` (for Skittish) and `IncreaseDamageFromTypeModel` (for Tarnish).
 
-## How it is built
+## What it does in a match
 
-- `Boss/Gildebloon.cs` makes the models: `Gildebloon1..5` and `GildebloonElite1..5` from Bloonarius's models
-  (Bloonarius's spew, spawns and bleed taken out), and the four Tax Collectors, gold copies of a MOAB, BFB, ZOMG and
-  fortified ZOMG (`GildebloonCollector`, `GildebloonCollectorBfb`, `GildebloonCollectorZomg` and
-  `GildebloonCollectorZomgFortified`; which one a tier sends is under *Tax Collectors by tier* below). They are added
-  to the game's model at the main menu, and to each custom match's model, with Gildebloon in the match or not. The
-  towers (Tarnish and the guard against cash, below) change only in the model of a match that has Gildebloon in it,
-  through the boss API's `ChangeMatchModel` (#11): the game's own model and other matches keep their towers as they
-  are.
-- From the game: the skull trigger (Repossession: 3 s invulnerable with Blastapopoulos's own invulnerability actions,
-  Tax Collectors sent). The game's `DamageTakenTriggerModel` + `DashForwardsActionModel` (for Skittish) and
-  `IncreaseDamageFromTypeModel` (for Tarnish) did nothing on it when tried in the game, so those are the mod's own:
-  `GildebloonBrain` makes it dash 60 ahead (`Bloon.SetPath`) after losing 10 % of its health within a second, but
-  stops 30 before the exit (#46; a boss leaks its radius past the path's `leakDist`, not at `path.Length`), and the
-  Alchemist's and Glue Gunner's attacks get a `DamageModifierForTagModel` (x1.5) against the tag "Gildebloon" its
-  models carry. Damage over time (the Glue Gunner's corrosive glue) isn't covered. A Harmony prefix on `Bloon.Damage`
-  crashed the game natively at the first hit, so don't patch it.
-- **What it takes** is a share of the cash with no cap (2026-11-21; the old caps took $150 a theft at tier 1, 0.15 % of
-  $100,000): a Toll every 6 s takes 2 % (Elite 4 %), a skull 10 % (Elite 15 %). The Vault's shield comes only at a
-  skull and is at most 10 % of the boss's health (Elite 15 %, see below), so a player with a lot of cash can still beat it; the Payout pays back all it
-  took and a fifth more (`PayoutFactor` 1.2; half again was too much, 2026-11-22), in CHIMPS only what it took. So in
-  CHIMPS Elite earns no Interest either: it would be cash from nothing (#3).
-- **Shield per dollar by tier** (2026-11-22). Its health grows faster from tier to tier than a player's cash (tier 1:
-  12,000 health at about round 40 with some $20,000; tier 5: 1.9 million at about round 120 with some $650,000), so at
-  one point a dollar the Vault was up to 40 % of its health at tier 1 and about 1 % at tier 5.
-  `GildebloonBrain.ShieldPerCash` is 1, 1.4, 2.4, 2.7, 4.9 by tier (Elite 1.5, 3.3, 8.2, 17, 34), which keeps a theft
-  of the same share of the cash about the same share of its health; tiers past 5 use tier 5's.
-- **The shield comes only at a skull** (2026-11-22). From every Toll it was rebuilt faster than a farming player's
-  towers could break it: with $847,000 at tier 2 every Toll filled it to its cap, and capped at 4 % of its health a
-  Toll, tier 3 still stood at 195,001 of 200,000 with 8,000 shield every 6 s. Now Tolls, Tax Collectors and Interest
-  only fill the Vault (the cash paid back), and a skull's Repossession turns the cash it seizes into shield: at most
-  10 % of its health (Elite 15 %; `SkullShield`), lasting 8 s (Elite 10 s; `ShieldSeconds`) after the skull's
-  invulnerability, then it goes (VaultBreak). While it is up Gildebloon moves at half speed (`ShieldedSpeed`; the
-  brain cuts back what it moved each frame, since bosses ignore slows), and a gold bar under the skulls empties as the
-  towers hit it and blinks in its last two seconds. The bar is a copy of the one the game shows there for Diamondback's
-  tail, with the Vault's coin for its icon, so it stays with the boss panel while a tower is selected (#27). So it always gets on between skulls, and the shield is a short
-  race you can see.
-- **Tax Collectors by tier** (2026-11-22; a MOAB was no threat from tier 3 on): MOAB at tiers 1-2, BFB at 3-4, ZOMG at
-  5; Elite one step up and fortified from tier 4 (`Gildebloon.CollectorFor`). A bigger one takes more when it leaks:
-  MOAB 5 %, BFB 8 %, ZOMG 10 %, fortified ZOMG 12 % (`Gildebloon.CollectorKinds`). Their look is the gold blimp of
-  Dispatch with a green $ on its back, as long and as wide as the bloon it replaces (measured in the game: MOAB 25.9 x
-  42.4, BFB 43.6 x 60.1, ZOMG 49.1 x 75.9); at first about 60 % of a MOAB, it looked odd, and the game's effects on the
-  MOAB (glue) lay off it.
-- **It guards its gold against towers that make money** (2026-11-22): the upgrades that can make cash do half their
-  damage to it (`Gildebloon.CashTowerDamage`), found by what their models have (`Gildebloon.CashBehaviours`: cash
-  drops, income each round, cash from pops, bounty and cash zones), so only those upgrades count: a Sniper from x-4-x
-  (Supply Drop), a Heli Pilot from x-4-x, an Engineer from x-x-4 (Bloon Trap), a Buccaneer from x-x-3 (Merchantman),
-  an Alchemist from x-x-3 (Rubber to Gold), a Super Monkey from 4-x-x, a Druid from x-4-x, a Desperado's x-4-x, the
-  paragons that make cash, Benjamin and Obyn's levels that do. Their projectiles get a `DamageModifierForTagModel`
-  (x0.5) for its tag, like Tarnish. The game skips a projectile's modifiers while its `hasDamageModifiers` is false, and
-  CBC 2.18.0's `AddDamageModifierForTag` leaves it as it was, so `Gildebloon.ChangeMatch` sets it (#61;
-  `GildebloonTowerDamageTest`). A Glue Gunner 2-0-0, 3-0-0, 4-0-0, 5-0-0 and 0-0-5 did only damage over time to it, which
-  gets no bonus (2026-12-24). Towers in a Monkey Town's reach (a Monkey Village x-x-3 or more, whose pops are
-  worth more) do half too: the Monkey Town gets a `DamageModifierSupportModel` with the same modifier, unique, so two
-  Monkey Towns don't halve it twice. `GildebloonCashGuardTest`: a Sniper beside a Monkey Town did 57 % of what one
-  away from it did.
-- `Boss/GildebloonBrain.cs` runs each simulation frame (`BossBloonManager.Process`): Toll, Vault (an armour
-  layer `GildeVault`), Interest (Elite, not in CHIMPS), seizing Banana Farms at a skull, Tax Collector leaks and the
-  Payout. It times with CBC's `BossTimer`, dashes by its `DamageShareInLast`, and hears of a skull from `OnSkull` (#25).
-  The skull's invulnerability and Tax Collectors stay the game's own actions on the model: `OnSkull` doesn't make a boss
-  invulnerable, and CBC sends more collectors on tiers 6-10 by growing the spawn action (tier 5's 4 become 6 at tier 6
-  and 14 at tier 10).
-- CBC's `Freeze` and `LockSelling` hold the seized towers. They can't be ended early, and the towers must go free when
-  Gildebloon is beaten, so the brain keeps its own list and asks for two frames at a time (`Hold`). CBC also leaves them
+The brain runs once each simulation frame (CBC's `OnTick`) and times everything in those frames, so fast forward plays out the
+same.
+
+- **What it takes** is a share of the cash, with no cap, so sitting on cash costs: a Toll every 6 s takes 2 % (Elite 4 %), a
+  skull 10 % (Elite 15 %). Taking cash with the simulation's `RemoveCash` doesn't count as spent for Least Cash. In single
+  player the only cash manager has index -1.
+- **The Payout** is what it took and a fifth more. In CHIMPS it is only what it took, and Elite earns no Interest there: that
+  would be cash from nothing (#3).
+- **The shield** is an armour layer, `GildeVault`, and comes only at a skull, from the cash seized there: at most 10 % of its
+  health (Elite 15 %), for 8 s (Elite 10 s) after the skull's invulnerability. While it is up Gildebloon moves at half speed;
+  the brain cuts back what it moved each frame, since bosses ignore slows. So it always gets on between skulls, and the shield
+  is a short race you can see. `ShieldPerCash` gives more shield for a dollar at higher tiers, where its health has grown more
+  than the player's cash.
+- **Skittish** moves it 60 ahead with `Bloon.SetPath` after it loses 10 % of its health within a second, but stops 30 before
+  the exit (#46). A boss leaks its radius past the path's `leakDist`, not at `path.Length`.
+- **The towers it seizes** are held with CBC's `Freeze` and `LockSelling`. Those can't be ended early, and the towers must go
+  free when Gildebloon is beaten, so the brain keeps its own list and asks for two frames at a time (`Hold`). CBC leaves them
   out of the round's save, so a tower isn't frozen for good after Retry Last Round.
-- Custom Boss Challenge's boss API sets the game's boss type to "Gildebloon" before each of its tiers spawns, also
-  when the whole setup is Gildebloon; `bossData.bossBloon` gets Bloonarius.
-- `Visuals/GildebloonHud.cs` shows the Vault under the boss panel, and what it takes and pays back at the player's own
-  cash (top left): "-$700" under it and coins flying on the screen from the cash to Gildebloon (the Payout: "+$840"
-  and a shower of coins back). Before (2026-11-22) only "-$700" next to the Vault showed it, far from the cash.
+- **Tax Collectors** take a share of the cash when they leak, and no lives: a bigger one takes more. While Gildebloon is alive
+  it goes into the Vault.
+- **The Vault is saved** with each round (`Save`, `Resume`): the game's own save has none of it (#4).
 
-## Its look (M4)
+## What it does to the towers
+
+- **Tarnish:** the Alchemist's and Glue Gunner's projectiles get a `DamageModifierForTagModel` (x1.5) for the tag "Gildebloon".
+  Damage over time isn't covered, and that is all a Glue Gunner does to it.
+- **Guarding its gold:** the upgrades that can make cash get the same with x0.5. They are found by what their models have
+  (`Gildebloon.CashBehaviours`), so a new one counts by itself. So do the towers in a Monkey Town's reach: the town gets a
+  `DamageModifierSupportModel`, unique, so two towns don't halve it twice.
+- The game skips a projectile's modifiers while its `hasDamageModifiers` is false, and CBC 2.18.0's
+  `AddDamageModifierForTag` leaves it as it was, so `Gildebloon.ChangeMatch` sets it (#61).
+
+## On the screen
+
+`Visuals/GildebloonHud.cs` shows, on the match's own canvas:
+
+- **The Vault**, a panel under the left end of the boss's health bar with what it holds. It follows the boss panel, which the
+  game puts at different heights on narrow and wide screens, and has its own row under the shield bar: there it is clear of
+  the shop and the settings button on every screen format, and of the tower menu. A bar in it fills until the next Toll and is red in the last
+  1.5 s, so there is time to spend the cash first. What goes in or out shows beside it, amounts that come within 0.3 s as
+  one, and the amount lights up green when Elite's Interest comes.
+- **What it takes at the player's own cash:** "-$700" under the cash, and coins that fly from there to Gildebloon, or back at
+  the Payout. The newest amount is at the top and pushes the others down a line; at most four show.
+- **The shield bar** under the skulls, a copy of the game's bar for Diamondback's tail with gold in it. It empties as the
+  shield is hit and blinks in its last two seconds (#27). It goes below the game's own bars there.
+- **The Repossession banner**, on the half of the screen Gildebloon isn't on, with a line for each thing it took.
+- **A seized tower's time left**, under the Vault, when the tower is selected.
+
+`GildebloonScreenTest` checks in five screen formats that these are on the screen and clear of each other and of the game's
+own buttons.
+
+### A Repossession on the map
+
+At each skull Gildebloon seizes cash and the towers near it (50 to 70 units, by tier). `Visuals/GildebloonSeizeLook.cs`
+shows it on the map: a gold ring grows out to its reach, coins fly from the seized towers to it, and every seized tower
+is outlined in gold, greyed a little and has a padlock over it. The padlock is modelled in Blender
+(`tools/blender/gildebloon-padlock.py`, written by `build-padlock.py` to `Bundles/gildebloon-padlock.gba.gz` in the
+body's format; `Visuals/GildebloonPadlock.cs`): a gold padlock facing the camera with a green $ on it (a banana on a
+Banana Farm's, which is bigger) and a ring of 16 gold ticks that go one by one as its time runs out (3 s, Banana Farms
+12 s). It drops in (Lock), sways (Hold), and springs open (Unlock) and bursts into coins when the tower is let go. The
+flat padlock before it read as a crate from the game's camera (2026-11-22); it stays as the fallback without the file.
+
+Things drawn on the map with a material made from the map's own are drawn before the towers and bloons (render queue
+1998), so they would be hidden under them; the padlocks and the ring use copies drawn last (3500). The game's camera is
+orthographic and looks down at 60 degrees; towers stand at y = 0, bosses fly at y = 180.
+
+## Its look
 
 - `UnityProject/Assets/Editor/BuildGildebloon.cs` builds the model in code: a gold hull with plate seams and rivets,
   a vault door with a dial on top (the game looks down on it), money bags on its sides and a ring of coins; Elite is
@@ -114,7 +107,7 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
   `Images/`; the portraits come from Blender (below).
 - **No bundle.** In 57.4 the game crashes (natively, nothing logged) on `Il2CppAssetBundle.LoadAssetAsync` for a
   `GameObject` (with or without a shader in the bundle) and for a `Texture2D`, at the main menu as in a match.
-  Only the TierGlow `Shader` loads. So `Visuals/GildebloonMeshes.cs` makes the same meshes in the game, and the
+  Only a `Shader` loads. So `Visuals/GildebloonMeshes.cs` makes the same meshes in the game, and the
   textures are pictures of the mod loaded with `ModContent.GetTexture`.
 - `Visuals/GildebloonLook.cs` hides the Bloonarius body, builds the parts under the boss's display, about as wide as
   Bloonarius (45 units; the body's own bounds can't be used, its meshes reach across the map), gives them materials
@@ -125,7 +118,7 @@ boss name through `BossList.Name`. The game itself only ever sees the string `bo
   `BagRight` and `CoinRing`. Since nothing can come from a bundle, it would have to be exported as meshes the mod
   can read (for example as vertex data in the layout file) rather than as an FBX in a bundle.
 
-## No Bloonarius left (round 2)
+## No Bloonarius left
 
 What could still show of Bloonarius, and how each is handled:
 
@@ -221,26 +214,6 @@ What could still show of Bloonarius, and how each is handled:
 `Tests.GildebloonNoBloonariusTest` scans every renderer drawing during an Elite match, through every skull and its
 death, for "Bloonarius" in its object, mesh or material.
 
-## The Repossession on screen
-
-At each skull Gildebloon seizes cash and the towers near it (50 to 70 units, by tier). `Visuals/GildebloonSeizeLook.cs`
-shows it on the map: a gold ring grows out to its reach, coins fly from the seized towers to it, and every seized tower
-is outlined in gold, greyed a little and has a padlock over it. The padlock is modelled in Blender
-(`tools/blender/gildebloon-padlock.py`, written by `build-padlock.py` to `Bundles/gildebloon-padlock.gba.gz` in the
-body's format; `Visuals/GildebloonPadlock.cs`): a gold padlock facing the camera with a green $ on it (a banana on a
-Banana Farm's, which is bigger) and a ring of 16 gold ticks that go one by one as its time runs out (3 s, Banana Farms
-12 s). It drops in (Lock), sways (Hold), and springs open (Unlock) and bursts into coins when the tower is let go. The
-flat padlock before it read as a crate from the game's camera (2026-11-22); it stays as the fallback without the file.
-
-The banner shows a big "Repossession!" with a line under it for each thing it took ("-$3,947", "1 tower frozen for
-3 s", "2 Banana Farms locked for 12 s"), on the half of the screen Gildebloon isn't on, so it doesn't cover it. A
-selected seized tower shows its time left in the middle of the screen. The Vault makes way while the tower menu is
-open.
-
-Things drawn on the map with a material made from the map's own are drawn before the towers and bloons (render queue
-1998), so they would be hidden under them; the padlocks and the ring use copies drawn last (3500). The game's camera is
-orthographic and looks down at 60 degrees; towers stand at y = 0, bosses fly at y = 180.
-
 ## Gold Rush, its own rounds
 
 With Boss Event Rounds on, a Gildebloon match plays Gildebloon's own 140 rounds, `RoundSets/gildebloon.json`
@@ -255,34 +228,13 @@ Purple, later camo and fortified Lead and fortified Ceramics), MOAB-class groups
 and the rounds before the boss rounds (39, 59, 79, 99, 119) are short heists. Every round stays within 10 % of the
 default round's RBE (`UnitTests/GildebloonRoundsTests`).
 
-## Checked once by hand (2026-11-18)
+## What it costs
 
-A throwaway in-game probe, not kept as a test, checked what the tests don't: Elite's Interest (the Vault grew 303 ->
-315 in 4 s without a theft), the CHIMPS payout (x1), Skittish (one 12 % hit: one dash of 60), Tarnish (an Alchemist's
-100-damage potion did 150, a dart 100; on 2026-12-24 it did 100, see #61), a leaking Tax Collector (takes 5 % of the cash and no lives, also with 50
-lives) and Retry Last Round after Gildebloon leaked (offered, and Gildebloon comes back with its Vault and shield).
+`GildebloonCostTest` plays busy Elite matches and times what Gildebloon does each frame: about 0.5 ms, and the test fails above
+0.7. The body is looked through for the game's parts every frame only while the game builds its display (30 frames) and then
+every 15th, and a part is only moved when its pose changed. The projectiles are looked through for acid ten times a second, and
+only when a tower throws it (#44).
 
-It found that a leaking Gildebloon counted as beaten (and paid out, so no retry was offered): the game takes a boss
-away through `BossBloonManager.BloonDestroyed` also when it leaks, so a Gildebloon with health left isn't counted
-there now. A leaking Tax Collector cost the lives of the bloons inside it whatever its model's leak damage said, so
-the boss API's `Patches.Bloon_Leaked` (#370) holds the lives up while it leaks and puts them back, when
-`GildebloonBoss.OnOwnedBloonLeaked` says it dealt with the leak.
-
-## What it costs (2026-11-22)
-
-`GildebloonCostTest` plays busy Elite matches (glue, fire, a sticky bomb, a skull with padlocks, Tax Collectors and
-coins flying) and times the mod's per-frame parts (`CustomBossChallenge.UpdateTicks`, kept by `Guarded`):
-
-- **Time.** Gildebloon took 0.9 ms a frame, 0.78 of it its look: looking through all of the boss's renderers every
-  frame for the game's parts to keep from drawing (0.40 ms), looking through the game's overlays and their renderers
-  (0.17 ms) and posing all 271 parts of its body (0.18 ms). Now the body is looked through every frame only while the
-  game builds its display (its first 30 frames) and then every 15th, the game's coats are hidden when they come on,
-  and a part is only moved when its pose changed: 0.5 ms a frame, the look 0.41 ms.
-- **Memory.** Nothing piles up from match to match: the game's meshes, materials, textures, sprites and objects are
-  as many after three more matches, and managed memory stays put. The game's own memory grows each match, by itself,
-  and swings a lot from run to run (Bloonarius 11.6 MB a match in one run, 3.6 MB in the next). Turning the Vault's
-  HUD off took about 1.2 MB a match off Gildebloon's: Mod Helper's panels and texts are never quite freed (see
-  `LeakTest`), and it made about a dozen each match. Now `GildebloonHud` makes them once a session, as a template
-  kept with `DontDestroyOnLoad` and stripped of Mod Helper's components once its pictures have loaded, and copies it
-  into each match as plain Unity objects (`TemplatesMade` stays 1). The game's memory is logged, not checked: it
-  swings too much to tell a megabyte.
+Nothing piles up from match to match: the HUD is made once a session with Mod Helper's components, kept with
+`DontDestroyOnLoad`, and copied into each match as plain Unity objects. `GildebloonCostTest` and `GildebloonSoakTest` count the
+game's objects; the game's own memory swings too much from run to run to be checked.

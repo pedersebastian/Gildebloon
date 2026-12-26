@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Vault has a bar that fills until the next Toll and turns red just before it, so you can see when to spend.
+- The amount in the Vault lights up green when Elite earns Interest.
+
 ### Changed
+
+- The Vault is under the left end of the boss's health bar, and stays there while a tower is selected.
+- Amounts taken at about the same time no longer lie on top of each other at your cash: the newest is at the top and the
+  others move down. The Vault shows them as one sum.
 
 - The README says how to install the mod, and no longer that it isn't released.
 - Gildebloon takes less time a frame late in a game, with many projectiles out (#44).
@@ -20,9 +29,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inside its box and clear of the line under it. `CBC_LANGUAGES` picks the languages.
 - Custom Boss Challenge's website is given Gildebloon's portraits and a link to this mod, and is no longer told to hide it
   (#47).
+- For developers: how to build and test is in `CONTRIBUTING.md`, `docs/gildebloon.md` tells how the mod works now and
+  `docs/history.md` what was tried on the way. `tools/Run-Tests.ps1` runs the in-game tests with a watchdog that ends a game
+  that hangs and goes on with the tests that are left.
+- For developers: new in-game tests for the screen in five formats, the bar to the next Toll, several thefts at once, every
+  tier from 1 to 5, several maps, and many matches left halfway. Unit tests check the README's numbers and links.
 
 ### Fixed
 
+- On 16:10 screens the Vault no longer covers the settings button and the end of the health bar, and what went into it no
+  longer goes under the shop.
 - In Arabic the Repossession banner is the right way up. Before, its lines came in reverse order with `<size=60%>` among
   them, and the title "Repossession!" was cut off.
 - Gildebloon's amounts are written like the player's own cash in every language: `$12.345` in German and `$12 345` in
