@@ -96,7 +96,10 @@ public class GildebloonCostTest : GildebloonTest
             var ms = (FrameTicks(gildebloon) - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frames;
             Log($"a frame ({frames} frames): {ms:0.000} ms");
             // 2026-11-22: 0.9 ms before looking through the body only now and then and posing only parts that move
-            Assert(ms < 0.7, $"Gildebloon takes {ms:0.000} ms a frame");
+            // 0.42-0.49 without a window at 700 frames a second, 0.63-0.76 in one at 100 (2026-12-26): what it does so many
+            // times a second is spread over fewer frames there
+            var most = Application.isBatchMode ? 0.7 : 1;
+            Assert(ms < most, $"Gildebloon takes {ms:0.000} ms a frame");
         }
         yield return ToMainMenu();
     }
@@ -156,19 +159,27 @@ public class GildebloonProjectileCostTest : GildebloonTest
         InGame.instance.SpawnBloons("Ceramic", 200, 5);
         yield return new WaitForSecondsRealtime(1);
         var boss = BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>();
-        var projectiles = InGame.instance.GetProjectiles().Count;
+        // looked at all the way: how many are out at one moment swings between a hundred and a thousand
+        var (projectiles, counts) = (0.0, 0);
+        var nextCount = 0f;
         var start = FrameTicks(boss);
         var frames = 0;
         var began = UnityEngine.Time.realtimeSinceStartup;
         while (UnityEngine.Time.realtimeSinceStartup - began < 4)
         {
             frames++;
+            if (UnityEngine.Time.realtimeSinceStartup >= nextCount)
+            {
+                nextCount = UnityEngine.Time.realtimeSinceStartup + 0.1f;
+                projectiles += InGame.instance.GetProjectiles().Count;
+                counts++;
+            }
             yield return null;
         }
         var ms = (FrameTicks(boss) - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frames;
-        projectiles = (projectiles + InGame.instance.GetProjectiles().Count) / 2;
-        Log($"{name}: {ms:0.000} ms a frame, {frames} frames, about {projectiles} projectiles, now {InGame.instance.GetBloons().Count} bloons");
-        Assert(projectiles >= 200, $"Many projectiles are out: {projectiles}");
+        projectiles /= counts;
+        Log($"{name}: {ms:0.000} ms a frame, {frames} frames, about {projectiles:0} projectiles, now {InGame.instance.GetBloons().Count} bloons");
+        Assert(projectiles >= 200, $"Many projectiles are out: {projectiles:0}");
         // 2026-12-22: 0.6 ms, and 1.5 when it went through every projectile and bloon each frame; a busy frame varies by 0.1
         Assert(ms < 0.9, $"Gildebloon takes {ms:0.000} ms a frame {name}");
     }
