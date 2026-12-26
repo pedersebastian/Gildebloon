@@ -533,6 +533,14 @@ public class GildebloonShieldHealthTest : GildebloonTest
 
             // The second skull with the first one's shield still up
             InGame.instance.bridge.SetCash(4000, -1);
+            // Once with a match that was continued, where the brain finds the shield on the boss
+            if (health == 2)
+            {
+                var state = GildebloonBrain.Save();
+                GildebloonBrain.Reset();
+                GildebloonBrain.Resume(state);
+                yield return WaitForEachFrame(() => GildebloonBrain.Active, "Gildebloon taken over", 5);
+            }
             var (before, stolen) = (GildebloonBrain.Armour(boss), GildebloonBrain.TotalStolen);
             yield return new WaitForSecondsRealtime(3.5f);
             boss.SetHealth((int) (full * (skulls[1] - 0.01f)));
@@ -545,6 +553,14 @@ public class GildebloonShieldHealthTest : GildebloonTest
                 : GildebloonBrain.SkullShare * GildebloonBrain.ShieldPerCash[0] / Gildebloon.Health[0]) / 4000);
             yield return ToMainMenu();
         }
+        // As rich as a player can be, with much health at Elite: more than fits in the game's numbers, if it weren't capped
+        yield return SpawnGildebloon(999_999_999, true, 30);
+        var rich = CurrentBoss;
+        rich.SetHealth((int) (rich.bloonModel.maxHealth * (Gildebloon.EliteSkulls[0] - 0.01f)));
+        yield return WaitForEachFrame(() => GildebloonHud.Repossessions > 0 && GildebloonBrain.Armour(rich) > 0, "The shield of the richest player", 10);
+        Assert(Math.Abs(GildebloonBrain.Armour(rich) / rich.bloonModel.maxHealth - GildebloonBrain.EliteSkullShield) < 0.002, $"The richest player's shield: {GildebloonBrain.Armour(rich)} of {rich.bloonModel.maxHealth}");
+        yield return ToMainMenu();
+
         // the Tolls since then took a little of the 4000
         foreach (var share in poor) Assert(share > 0.85 && share < 1.01, $"A dollar gives the same share of its health at every setting: {string.Join(", ", poor.Select(p => $"{p:0.00}"))}");
     }

@@ -139,9 +139,9 @@ public static class GildebloonBrain
 
         /// <summary>
         /// What the game multiplies a new armour layer by: the challenge's setting for the bosses' health. So a dollar gives
-        /// the same share of its health at every setting.
+        /// the same share of its health at every setting. 0 until its first shield is put on.
         /// </summary>
-        public float ShieldScale = 1;
+        public double ShieldScale;
         public float Distance;
     }
 
@@ -479,23 +479,35 @@ public static class GildebloonBrain
 
     private static void AddShield(Bloon boss, Vault current, double cash, double maxShare)
     {
-        var amount = (int) Math.Round(cash * ShieldPerCashFor(current.Elite, current.Tier));
+        var amount = Math.Round(cash * ShieldPerCashFor(current.Elite, current.Tier));
         if (amount <= 0) return;
 
         var before = Armour(boss);
         var layer = VaultLayer(boss);
+        // One that came back with a retry or a continued game is put on anew, to see what the game makes of it
+        if (layer != null && current.ShieldScale <= 0)
+        {
+            for (var i = boss.armour.Count; i > 0; i--)
+            {
+                var first = boss.armour.Dequeue();
+                if (first.id != VaultArmour) boss.armour.Enqueue(first);
+            }
+            layer = null;
+        }
+
         if (layer == null)
         {
-            boss.AddArmourLayer(new BloonArmour {id = VaultArmour, amount = amount, original = amount});
+            // Only to have the layer and its scale: small enough for any setting, and it gets its real amount below
+            const int probe = 1000;
+            boss.AddArmourLayer(new BloonArmour {id = VaultArmour, amount = probe, original = probe});
             layer = VaultLayer(boss);
             if (layer == null) return;
-            current.ShieldScale = layer.amount / (float) amount;
-            before = 0;
+            current.ShieldScale = layer.amount / (double) probe;
         }
 
         // The caps are shares of the health it has, so they come after the game's scaling: before it, a boss with twice the
         // health had a shield of twice the share, and one with half the health half of it (2026-12-26)
-        var added = Math.Min(Math.Round(amount * (double) current.ShieldScale), Math.Ceiling(boss.bloonModel.maxHealth * maxShare));
+        var added = Math.Min(Math.Round(amount * current.ShieldScale), Math.Ceiling(boss.bloonModel.maxHealth * maxShare));
         layer.amount = (int) Math.Min(before + added, Math.Max(before, ShieldCap(boss)));
         layer.original = Math.Max((int) before, layer.amount);
         current.Armour = Armour(boss);
