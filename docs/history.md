@@ -54,6 +54,10 @@ the boss API's `Patches.Bloon_Leaked` (#370) holds the lives up while it leaks a
   tier 5: 1.9 million at about round 120 with some $650,000). Hence `ShieldPerCash` by tier.
 - **The Payout was half again** what it took; too much, so a fifth since 2026-11-22.
 - **Every tier sent MOABs**, no threat from tier 3 on; bigger ones since 2026-11-22.
+- **A longer freeze at a skull** was tried on 2026-12-26 and left out. The towers are frozen for the 3 s in which it can't be
+  hurt, so the freeze costs them little. With 5 s, half of six towers in reach took 12 % less off the shield; but in
+  `GildebloonMixedTest`, with one strong tower and Elite's seven skulls close after each other, 4 and 5 s both turned a sure
+  win into a sure loss.
 
 ## Looks that didn't work
 
