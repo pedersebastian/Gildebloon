@@ -17,7 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Vault is under the left end of the boss's health bar, and stays there while a tower is selected.
 - Amounts taken at about the same time no longer lie on top of each other at your cash: the newest is at the top and the
   others move down. The Vault shows them as one sum.
-
 - The README says how to install the mod, and no longer that it isn't released.
 - Gildebloon takes less time a frame late in a game, with many projectiles out (#44).
 - Skittish no longer sends Gildebloon out of the exit: near it the dash is shorter or doesn't come (#46).
@@ -32,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For developers: how to build and test is in `CONTRIBUTING.md`, `docs/gildebloon.md` tells how the mod works now and
   `docs/history.md` what was tried on the way. `tools/Run-Tests.ps1` runs the in-game tests with a watchdog that ends a game
   that hangs and goes on with the tests that are left.
-- For developers: new in-game tests for the screen in five formats, the bar to the next Toll, several thefts at once, every
+- For developers: new in-game tests for the screen in five formats and as the window is resized, the bar to the next Toll, several thefts at once, every
   tier from 1 to 5, several maps, and many matches left halfway. Unit tests check the README's numbers and links.
 
 ### Fixed

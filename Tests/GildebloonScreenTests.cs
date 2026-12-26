@@ -16,7 +16,8 @@ namespace GildebloonMod;
 /// What Gildebloon shows on the screen, on every common screen format: the Vault with what went in last, the shield bar,
 /// the banner, what it took at the cash and the line of a seized tower are on the screen, whole, and clear of the game's
 /// buttons and texts and of each other. The game's canvas scales with the screen, so the format is what matters and small
-/// sizes are enough. All problems are collected, so one run tells them all.
+/// sizes are enough. The size also changes in the middle of a match, where the Vault must follow the health bar.
+/// All problems are collected, so one run tells them all.
 /// <para>
 /// <c>CBC_RESOLUTIONS=1024x768</c> looks at those sizes only, and <c>CBC_SCREENSHOTS=folder</c> also saves what was
 /// checked, in a game with a window.
@@ -45,6 +46,9 @@ public class GildebloonScreenTest : GildebloonTest
                 yield return CheckFormat(name.Replace(':', 'x'));
                 yield return ToMainMenu();
             }
+
+            yield return CheckResized();
+            yield return ToMainMenu();
         }
         finally
         {
@@ -107,6 +111,20 @@ public class GildebloonScreenTest : GildebloonTest
         Check(new() {["the seized line"] = InkRect(GildebloonHud.SeizedLine!), ["the Vault"] = ScreenRect(panel)});
         yield return Screenshot($"gildebloon-screen-{file}-selected");
         TowerSelectionMenu.instance.DeselectTower();
+    }
+
+    /// <summary>A match in which the window changes its size: from wide to narrow and back</summary>
+    private IEnumerator CheckResized()
+    {
+        yield return SpawnGildebloon(1_000_000);
+        yield return WaitFor(() => GildebloonHud.Panel != null, "The Vault", 10);
+        yield return new WaitForSecondsRealtime(1.5f);
+        foreach (var (w, h) in new[] {(1280, 720), (1024, 768), (1680, 720), (1280, 720)})
+        {
+            at = $"resized to {w}x{h} in a match";
+            yield return Resize(w, h, FullScreenMode.Windowed);
+            Check(new() {["the Vault"] = ScreenRect(GildebloonHud.Panel!.GetComponent<RectTransform>())});
+        }
     }
 
     /// <summary>Each part is on the screen, and covers no other part, none of the game's buttons and none of its texts</summary>

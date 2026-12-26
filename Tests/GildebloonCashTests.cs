@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using BTD_Mod_Helper.Extensions;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
+using Il2CppTMPro;
 using UnityEngine;
 using static CustomBossChallenge.Tests.TestUtils;
 
@@ -42,7 +43,7 @@ public class GildebloonCollectorLeakTest : GildebloonTest
 
 /// <summary>
 /// Elite's Interest (#25): while nothing hits it its Vault grows, which is paid back, and gives it no shield (the
-/// shield comes only at a skull)
+/// shield comes only at a skull). The amount in the Vault lights up green as it comes, and goes back to its own color.
 /// </summary>
 [FullSuiteOnly("waits for an Elite's Interest")]
 public class GildebloonInterestTest : GildebloonTest
@@ -71,6 +72,14 @@ public class GildebloonInterestTest : GildebloonTest
             Log($"interest {interest}, vault {GildebloonBrain.Stolen}, stolen from the cash {stolen}");
             Assert(GildebloonBrain.Stolen >= stolen + interest - 1, "The Vault holds what it stole and its Interest");
             AssertEquals(GildebloonBrain.Armour(manager.CurrentBoss!), 0f, "Interest gives no shield");
+
+            // At normal speed Interest is a second apart, longer than the light
+            bridge.SetFastForward(false);
+            var amount = GildebloonHud.Panel!.transform.Find("Amount").GetComponent<TMP_Text>();
+            var shown = GildebloonHud.InterestShown;
+            yield return WaitForEachFrame(() => GildebloonHud.InterestShown > shown, "The Vault showing the Interest", 10);
+            yield return WaitForEachFrame(() => amount.color.g > amount.color.r, "The amount green", 0.4f);
+            yield return WaitForEachFrame(() => amount.color.r >= 0.99f && amount.color.g < amount.color.r, "The amount in its own color again", 1.5f);
         }
         finally
         {
