@@ -31,8 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For developers: how to build and test is in `CONTRIBUTING.md`, `docs/gildebloon.md` tells how the mod works now and
   `docs/history.md` what was tried on the way. `tools/Run-Tests.ps1` runs the in-game tests with a watchdog that ends a game
   that hangs and goes on with the tests that are left.
-- For developers: new in-game tests for the screen in five formats and as the window is resized, the bar to the next Toll, several thefts at once, every
-  tier from 1 to 5, several maps, and many matches left halfway. Unit tests check the README's numbers and links.
+- For developers: new in-game tests for the screen in five formats and as the window is resized, the bar to the next Toll,
+  several thefts at once, every tier from 1 to 5, several maps, and many matches left halfway. Unit tests check the
+  README's numbers and links.
 
 ### Fixed
 
