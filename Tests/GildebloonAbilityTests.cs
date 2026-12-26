@@ -123,7 +123,7 @@ public class GildebloonBrainTest : GildebloonTest
         Assert(Enumerable.Range(1, GildebloonBrain.SeizeSeconds).Any(seconds => line.ShowsExactly(GildebloonTexts.GildebloonSeizedFor.Shown(seconds))),
             $"Seized line: {line.Shown()}");
         yield return Screenshot("gildebloon-tower-menu");
-        Assert(!GildebloonHud.Panel!.gameObject.activeSelf, "The Vault makes way for the tower menu");
+        Assert(GildebloonHud.Panel!.gameObject.activeSelf, "The Vault stays beside the tower menu");
         var panel = AssertNotNull(GildebloonHud.Panel, "The Vault")!.transform;
         var bossUi = UnityEngine.Object.FindObjectOfType<Il2CppAssets.Scripts.Unity.UI_New.InGame.Races.BossUI>()!.transform;
         while (bossUi.parent != null && bossUi.parent != panel.parent) bossUi = bossUi.parent;

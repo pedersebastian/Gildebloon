@@ -13,6 +13,7 @@ using Il2CppTMPro;
 using Newtonsoft.Json;
 using UnityEngine;
 using static CustomBossChallenge.Tests.TestUtils;
+using static GildebloonMod.OnScreen;
 
 namespace GildebloonMod;
 
@@ -250,18 +251,6 @@ public class GildebloonLanguageTest : GildebloonTest
         Log($"PROBLEM {language}: {problem}");
     }
 
-    // CBC has these for its own tests only
-
-    private static bool Inside(Rect inner, Rect outer) =>
-        inner.xMin >= outer.xMin - 2 && inner.xMax <= outer.xMax + 2 && inner.yMin >= outer.yMin - 2 && inner.yMax <= outer.yMax + 2;
-
-    private static Rect ScreenRect(RectTransform rect)
-    {
-        var corners = new Il2CppStructArray<Vector3>(4);
-        rect.GetWorldCorners(corners);
-        return OnScreen(rect, corners[0], corners[2]);
-    }
-
     /// <summary>
     /// Two letters on lines under each other that are drawn over one another, like the tail of a g and the ring of an Å
     /// under it, or null when the lines keep apart
@@ -282,30 +271,5 @@ public class GildebloonLanguageTest : GildebloonTest
             }
         }
         return null;
-    }
-
-    /// <summary>Where the letters are drawn, without the room round each for its outline and shadow</summary>
-    private static Rect InkRect(TMP_Text text)
-    {
-        var info = text.textInfo;
-        var padding = text.GetPaddingForMaterial();
-        var (min, max) = (new Vector3(float.MaxValue, float.MaxValue), new Vector3(float.MinValue, float.MinValue));
-        for (var i = 0; i < info.characterCount; i++)
-        {
-            var character = info.characterInfo[i];
-            if (!character.isVisible) continue;
-            var room = padding * character.scale;
-            min = Vector3.Min(min, character.bottomLeft + new Vector3(room, room));
-            max = Vector3.Max(max, character.topRight - new Vector3(room, room));
-        }
-        return min.x > max.x ? Rect.zero : OnScreen(text.rectTransform, text.transform.TransformPoint(min), text.transform.TransformPoint(max));
-    }
-
-    private static Rect OnScreen(RectTransform on, Vector3 min, Vector3 max)
-    {
-        var canvas = on.GetComponentInParent<Canvas>().rootCanvas;
-        var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-        var (a, b) = (RectTransformUtility.WorldToScreenPoint(camera, min), RectTransformUtility.WorldToScreenPoint(camera, max));
-        return Rect.MinMaxRect(a.x, a.y, b.x, b.y);
     }
 }
