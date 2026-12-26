@@ -115,7 +115,7 @@ public static class Gildebloon
 
     public const float ShortestDash = 10;
 
-    /// <summary>The towers whose attacks count as acid for Tarnish: the Alchemist's potions and the Glue Gunner's glue</summary>
+    /// <summary>The towers whose attacks count as acid for Tarnish. All a Glue Gunner does to it is over time, which gets no bonus</summary>
     public static readonly string[] AcidTowers = ["Alchemist", "GlueGunner"];
 
     /// <summary>The tag Gildebloon's models carry, which the acid towers' attacks do more damage to</summary>

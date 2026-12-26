@@ -126,8 +126,8 @@ public class GildebloonCostTest : GildebloonTest
 }
 
 /// <summary>
-/// What Gildebloon costs with many projectiles out, as late in a game (#44): it looks through them for acid only when a
-/// tower throws it, and then only now and then
+/// What Gildebloon costs with many projectiles out, as late in a game (#44): it doesn't look through
+/// them, with an Alchemist among the towers either
 /// </summary>
 [FullSuiteOnly("fills the map with projectiles, measuring time")]
 public class GildebloonProjectileCostTest : GildebloonTest

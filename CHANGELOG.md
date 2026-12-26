@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gildebloon bursts into coins where it was beaten. Before, its end played far off the map and it just disappeared.
   Its end after a leak is on the map too, but the Game Over screen covers most of it (#51).
 - An animation waiting its turn when Gildebloon goes no longer plays after its end (#37).
+- The tarnish on the gold flashes when an Alchemist's potion hits, in fast forward too, where most hits were missed.
 - A Tax Collector that is beaten or leaks shrinks away in a spray of coins (#41).
 - On fast forward the animations and coins follow the game's speed. Before, they ran at the speed squared (#38).
 - Gildebloon flinches when it is hurt at the higher tiers too, not only at a huge hit in a single frame (#43).
