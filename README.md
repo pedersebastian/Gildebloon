@@ -33,7 +33,8 @@ bonus if you beat it. The numbers below are its own, before any changes you make
 ### All the time
 
 - **Toll:** every 6 seconds it takes 2% of your cash (Elite: 4%). There is no upper limit, so sitting on a pile of money
-  costs you. Stolen cash does not count as spent in Least Cash.
+  costs you. Stolen cash does not count as spent in Least Cash. Under its health bar you see what is in the Vault, with a bar
+  that fills until the next Toll and turns red just before it: spend before then.
 - **Skittish:** if it loses 10% of its full health within one second, it dashes ahead along the track. It can do this at
   most once every 3 seconds. Near the exit the dash is shorter or doesn't come, so it never dashes out.
 - **Tarnish:** hits from the Alchemist do 50% more damage to it. Damage over time gets no bonus, and that is what the

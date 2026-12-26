@@ -101,22 +101,19 @@ orthographic and looks down at 60 degrees; towers stand at y = 0, bosses fly at 
 
 ## Its look
 
-- `UnityProject/Assets/Editor/BuildGildebloon.cs` builds the model in code: a gold hull with plate seams and rivets,
-  a vault door with a dial on top (the game looks down on it), money bags on its sides and a ring of coins; Elite is
-  darker with a red band and a crown of spikes. It writes `Bundles/gildebloon.layout.json` and the textures in
-  `Images/`; the portraits come from Blender (below).
-- **No bundle.** In 57.4 the game crashes (natively, nothing logged) on `Il2CppAssetBundle.LoadAssetAsync` for a
-  `GameObject` (with or without a shader in the bundle) and for a `Texture2D`, at the main menu as in a match.
-  Only a `Shader` loads. So `Visuals/GildebloonMeshes.cs` makes the same meshes in the game, and the
-  textures are pictures of the mod loaded with `ModContent.GetTexture`.
-- `Visuals/GildebloonLook.cs` hides the Bloonarius body, builds the parts under the boss's display, about as wide as
-  Bloonarius (45 units; the body's own bounds can't be used, its meshes reach across the map), gives them materials
-  made from the body's own material, and moves them: the dial spins, the coins circle, the bags empty with its
-  health, and the door bursts open with a spray of coins at each skull. Without the layout or textures the body is
-  tinted gold instead.
-- A hand-made model later (M6) only has to keep the part names `Hull`, `VaultDoor`, `Dial`, `BagLeft`,
-  `BagRight` and `CoinRing`. Since nothing can come from a bundle, it would have to be exported as meshes the mod
-  can read (for example as vertex data in the layout file) rather than as an FBX in a bundle.
+The body in the game is modelled and animated in Blender (next section). Nothing of it can come from an asset bundle: in 57.4
+the game crashes, with nothing logged, on `Il2CppAssetBundle.LoadAssetAsync` for a `GameObject` or a `Texture2D`; only a
+`Shader` loads. So the mod keeps its models as files of its own and makes the meshes in the game.
+
+Without the body's file the boss gets a simpler look, and the Tax Collectors always use that one, small:
+
+- `UnityProject/Assets/Editor/BuildGildebloon.cs` lays it out in Unity: a gold hull with plate seams and rivets, a vault door
+  with a dial, money bags and a ring of coins; Elite is darker with a red band and a crown of spikes. It writes
+  `Bundles/gildebloon.layout.json` and textures in `Images/`.
+- `Visuals/GildebloonMeshes.cs` makes the meshes and `Visuals/GildebloonLook.cs` puts the parts under the boss's display, about
+  as wide as Bloonarius (45 units), and moves them: the dial spins, the coins circle, the bags empty with its health, and the
+  door bursts open at each skull.
+- Without the layout or the textures too, Bloonarius's body is tinted gold.
 
 ## No Bloonarius left
 
