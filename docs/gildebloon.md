@@ -228,8 +228,9 @@ default round's RBE (`UnitTests/GildebloonRoundsTests`).
 
 ## What it costs
 
-`GildebloonCostTest` plays busy Elite matches and times what Gildebloon does each frame: about 0.5 ms, and the test fails above
-0.7. The body is looked through for the game's parts every frame only while the game builds its display (30 frames) and then
+`GildebloonCostTest` plays busy Elite matches and times what Gildebloon does each frame: about 0.45 ms, and the test fails above
+0.7. In a window at 100 frames a second it is about 0.75 a frame, and the limit is 1: what is done so many times a second is
+spread over fewer frames. The body is looked through for the game's parts every frame only while the game builds its display (30 frames) and then
 every 15th, and a part is only moved when its pose changed. The projectiles are looked through for acid ten times a second, and
 only when a tower throws it (#44).
 
