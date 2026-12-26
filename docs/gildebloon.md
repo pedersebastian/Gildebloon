@@ -47,7 +47,8 @@ same.
   is a short race you can see. `ShieldPerCash` gives more shield for a dollar at higher tiers, where its health has grown more
   than the player's cash.
 - **Skittish** moves it 60 ahead with `Bloon.SetPath` after it loses 10 % of its health within a second, but stops 30 before
-  the exit (#46). A boss leaks its radius past the path's `leakDist`, not at `path.Length`.
+  the exit (#46). A boss leaks its radius past the path's `leakDist` or at the path's end,
+  whichever comes first (`ExitOf`).
 - **The towers it seizes** are held with CBC's `Freeze` and `LockSelling`. Those can't be ended early, and the towers must go
   free when Gildebloon is beaten, so the brain keeps its own list and asks for two frames at a time (`Hold`). CBC leaves them
   out of the round's save, so a tower isn't frozen for good after Retry Last Round.

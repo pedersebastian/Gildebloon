@@ -331,10 +331,13 @@ public static class GildebloonBrain
     }
 
     /// <summary>
-    /// How far along the track a boss leaks: its radius past the path's <c>leakDist</c>, well before the path's end
-    /// (measured on six maps in 58.2: right within 2 units on each, and 65 to 158 before the end)
+    /// How far along its path a boss leaks: its radius past the path's <c>leakDist</c>, on most maps well before the path's
+    /// end, but never past the end (Enchanted Glade and Spa Pits have their <c>leakDist</c> there). On a map whose track is
+    /// several paths after each other (Workshop) only the last has one, and the others have -1: there it is where the boss
+    /// goes on to the next. Checked on all 89 maps of 58.2 (2026-12-26, <c>GildebloonMapsTest</c>).
     /// </summary>
-    internal static float ExitOf(Bloon boss) => boss.path.leakDist + boss.bloonModel.radius;
+    internal static float ExitOf(Bloon boss) =>
+        boss.path.leakDist < 0 ? boss.path.Length : Math.Min(boss.path.leakDist + boss.bloonModel.radius, boss.path.Length);
 
     /// <summary>
     /// While the shield is up it moves at <see cref="ShieldedSpeed"/>: what it moved this frame is cut back. When its

@@ -82,8 +82,8 @@ public class GildebloonEveryTierTest : GildebloonTest
 [FullSuiteOnly("a match on each of several maps")]
 public class GildebloonMapsTest : GildebloonTest
 {
-    // several paths, water, a moving part, a short path and ones that end on the map
-    private static readonly string[] Some = ["Quad", "InfernalPit", "Ravine", "Spillway"];
+    // several paths, a short one, one made of several after each other, and two whose exit is the path's very end
+    private static readonly string[] Some = ["Quad", "Ravine", "Workshop", "EnchantedGlade", "SpaPits"];
 
     protected override IEnumerator RunOn()
     {
@@ -101,6 +101,8 @@ public class GildebloonMapsTest : GildebloonTest
             var boss = CurrentBoss;
             var exit = GildebloonBrain.ExitOf(boss);
             var pile = GildebloonMapLook.Pile != null;
+            // the last path of the track, or one that goes on in another
+            var last = boss.path.leakDist >= 0;
             boss.SetPath(boss.path, exit - 60, true);
             yield return new WaitForSecondsRealtime(0.4f);
             var (at, dashes) = (boss.DistanceTraveled, GildebloonBrain.Dashes);
@@ -109,11 +111,11 @@ public class GildebloonMapsTest : GildebloonTest
             yield return new WaitForSecondsRealtime(0.5f);
             var (stayed, moved, dashed) = (!boss.IsDestroyed && !sim.GameOver, boss.DistanceTraveled - at, GildebloonBrain.Dashes - dashes);
             if (stayed) boss.SetPath(boss.path, exit + 5, true);
-            for (var start = Time.realtimeSinceStartup; !boss.IsDestroyed && !sim.GameOver && Time.realtimeSinceStartup - start < 3;) yield return null;
-            var leaked = boss.IsDestroyed || sim.GameOver;
-            Log($"{map}: path {boss.path?.Length ?? 0:0}, exit {exit:0}, 60 before it {there}, dashed {dashed} for {moved:0.0}, still there {stayed}, leaked past the exit {leaked}, pile {pile}");
-            if (!there || !stayed || dashed != 1 || Math.Abs(moved - 30) > 8 || !leaked || !pile)
-                problems.Add($"{map}: 60 before the exit {there}, dashes {dashed}, moved {moved:0.0}, stayed {stayed}, leaked {leaked}, pile {pile}");
+            for (var start = Time.realtimeSinceStartup; last && !boss.IsDestroyed && !sim.GameOver && Time.realtimeSinceStartup - start < 3;) yield return null;
+            var right = (boss.IsDestroyed || sim.GameOver) == last;
+            Log($"{map}: path {boss.path?.Length ?? 0:0}, exit {exit:0}, 60 before it {there}, dashed {dashed} for {moved:0.0}, still there {stayed}, {(last ? "leaks" : "goes on")} past it {right}, pile {pile}");
+            if (!there || !stayed || dashed != 1 || Math.Abs(moved - 30) > 8 || !right || !pile)
+                problems.Add($"{map}: 60 before the exit {there}, dashes {dashed}, moved {moved:0.0}, stayed {stayed}, {(last ? "leaks" : "goes on")} past it {right}, pile {pile}");
             yield return ToMainMenu();
         }
         AssertEquals(string.Join("\n", problems), "", "Maps where Gildebloon goes wrong");

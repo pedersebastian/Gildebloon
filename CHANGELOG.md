@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Skittish no longer sends Gildebloon out of the exit on Enchanted Glade and Spa Pits, and works on the whole of Workshop,
+  where it never dashed before. Checked on every map.
 - The shield from a skull is at most 10 % of Gildebloon's health (Elite 15 %) whatever the challenge sets the bosses' health
   to. Before, a boss with twice the health had a shield of up to 20 %, and one with five times the health 50 %.
 - On 16:10 screens the Vault no longer covers the settings button and the end of the health bar, and what went into it no
