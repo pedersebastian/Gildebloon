@@ -16,7 +16,9 @@ namespace GildebloonMod;
 /// <summary>
 /// Gildebloon on the screen (#25):
 /// <list type="bullet">
-/// <item>its Vault under the game's boss panel: a gold coin with what it has stolen, and what went in last;</item>
+/// <item>its Vault under the left end of the boss's health bar: a gold coin with what it has stolen, what went in last, and a bar that
+/// fills up until the next Toll, red just before it, so there is time to spend the cash first. The amount lights up as
+/// Elite's Interest comes;</item>
 /// <item>what it takes and pays back, at the player's own cash: "-$700" (or "+$840") under the cash at the top left,
 /// and coins flying from the cash to Gildebloon (or back), so it is plain where the money went;</item>
 /// <item>the Repossession at a skull: a big "Repossession!" with what it took under it, on the half of the screen
@@ -39,12 +41,35 @@ public static class GildebloonHud
 
     private const float CashPopSeconds = 1.8f;
 
+    /// <summary>How many "-$700" show under each other at the cash at most</summary>
+    private const int MostPops = 4;
+
     private static GameObject? panel;
     private static TMP_Text? amount;
     private static TMP_Text? change;
 
     /// <summary>What <see cref="amount"/> shows, so it is written only when it changes: NaN before the first</summary>
     private static double amountShown = double.NaN;
+
+    /// <summary>The bar that fills until the next Toll, and the seconds before it in which it is red</summary>
+    private static UnityEngine.UI.Image? tollFill;
+    private const float TollSoonSeconds = 1.5f;
+    private static readonly Color TollSoon = new(1f, 0.35f, 0.25f);
+
+    /// <summary>How full the bar of the next Toll is, for tests</summary>
+    public static float TollShown => tollFill != null && tollFill.isActiveAndEnabled ? tollFill.fillAmount : 0;
+
+    /// <summary>How long the amount is lit up after Interest came, and since when</summary>
+    private const float InterestSeconds = 0.45f;
+    private static float interestStart = -100;
+    private static readonly Color AmountColor = new(1f, 0.85f, 0.3f), InterestColor = new(0.6f, 1f, 0.45f);
+
+    /// <summary>How many times Interest lit the amount up, for tests</summary>
+    public static int InterestShown { get; private set; }
+
+    /// <summary>What <see cref="change"/> shows; amounts that come at about the same time are shown as one</summary>
+    private static double changeShown;
+    private const float SameSeconds = 0.3f;
 
     /// <summary>
     /// The shield from a skull: a gold bar under the skulls that empties as it is hit (#27). A copy of the bar the game
@@ -71,7 +96,7 @@ public static class GildebloonHud
     private static float changeStart = -100;
     private static bool subscribed;
 
-    /// <summary>The Vault panel while it is shown, for tests (hidden while a tower is selected)</summary>
+    /// <summary>The Vault panel, for tests</summary>
     public static GameObject? Panel => panel != null ? panel : null;
 
     /// <summary>The amount it shows, for tests</summary>
@@ -88,6 +113,7 @@ public static class GildebloonHud
             subscribed = true;
             GildebloonBrain.CashTaken += OnCashTaken;
             GildebloonBrain.Repossessed += OnRepossessed;
+            GildebloonBrain.InterestAdded += OnInterest;
         }
 
         // The Payout comes as the boss goes: its coins and "+$" play out after the Vault is put away
@@ -110,14 +136,14 @@ public static class GildebloonHud
 
         if (BossDisplay() is { } boss) lastBoss = boss.position;
 
-        // The tower menu covers the boss panel's right end, where the Vault is: the Vault makes way while it is open
-        var selected = Il2CppAssets.Scripts.Unity.UI_New.InGame.TowerSelectionMenu.TowerSelectionMenu.instance?.selectedTower != null;
-        Panel!.SetActive(!selected);
+        if (!panel!.activeSelf) panel.SetActive(true);
+        Place();
         if (GildebloonBrain.Stolen != amountShown)
         {
             amountShown = GildebloonBrain.Stolen;
             amount!.text = Money(amountShown);
         }
+        UpdateToll();
         UpdateShield();
 
         var age = Time.unscaledTime - changeStart;
@@ -133,6 +159,52 @@ public static class GildebloonHud
             banner.alpha = Math.Min(1, (BannerSeconds - shown) / 0.5f);
             banner.transform.localScale = Vector3.one * (1 + 0.15f * Math.Max(0, 1 - shown * 4));
         }
+    }
+
+    /// <summary>
+    /// Keeps the Vault in its row under the shield bar, and a seized tower's line in the row under that. They follow the
+    /// boss panel, which slides in, and which the game puts at different heights on narrow and wide screens. The left end
+    /// is clear of the shop, the round and the settings button on every screen format, and of the tower menu on either side.
+    /// </summary>
+    private static void Place()
+    {
+        if (row == null || canvasRect == null) return;
+        var rect = row.rect;
+        var corner = canvasRect.InverseTransformPoint(row.TransformPoint(new Vector3(rect.xMin, rect.yMin)));
+        if (corner == placedAt) return;
+        placedAt = corner;
+        var vaultRect = panel!.GetComponent<RectTransform>();
+        var size = vaultRect.rect;
+        // the shield bar's coin reaches out to the left of it and a little below it
+        var x = corner.x - size.height * 0.8f;
+        var y = corner.y - size.height * 0.4f;
+        vaultRect.localPosition = new Vector3(x + size.width / 2, y - size.height / 2);
+        if (seizedLine != null) seizedLine.rectTransform.localPosition = new Vector3(x, y - size.height * 1.5f);
+    }
+
+    /// <summary>What the Vault is placed under, the shield bar (or the health bar without one), and where that was then</summary>
+    private static RectTransform? row;
+    private static Vector3 placedAt;
+
+    private static void UpdateToll()
+    {
+        if (tollFill != null)
+        {
+            var left = GildebloonBrain.TollLeft;
+            tollFill.fillAmount = 1 - left;
+            var color = left * GildebloonBrain.TollSeconds < TollSoonSeconds ? TollSoon : Gold;
+            if (tollFill.color != color) tollFill.color = color;
+        }
+
+        var lit = Math.Max(0, 1 - (Time.unscaledTime - interestStart) / InterestSeconds);
+        var wanted = Color.Lerp(AmountColor, InterestColor, lit);
+        if (amount!.color != wanted) amount.color = wanted;
+    }
+
+    private static void OnInterest(double interest)
+    {
+        interestStart = Time.unscaledTime;
+        InterestShown++;
     }
 
     private static void UpdateShield()
@@ -186,8 +258,7 @@ public static class GildebloonHud
             Object.Destroy(copy);
             return;
         }
-        var white = Texture2D.whiteTexture;
-        shieldGold.sprite = Sprite.Create(white, new Rect(0, 0, white.width, white.height), new Vector2(0.5f, 0.5f));
+        shieldGold.sprite = White();
         shieldGold.color = Gold;
         shieldAt = copy.GetComponent<RectTransform>().anchoredPosition;
         gameBars = [ui.tailBar, ui.heatBar, ui.armourBarContainer];
@@ -300,8 +371,10 @@ public static class GildebloonHud
     {
         if (change != null)
         {
-            // what went into the Vault, or came out of it
-            change.text = (cash >= 0 ? "+" : "-") + Money(Math.Abs(cash));
+            // what went into the Vault, or came out of it: a Toll and a skull in the same moment as one
+            if (Time.unscaledTime - changeStart < SameSeconds && cash >= 0 == changeShown >= 0) changeShown += cash;
+            else changeShown = cash;
+            change.text = (cash >= 0 ? "+" : "-") + Money(Math.Abs(changeShown));
             change.color = cash >= 0 ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 0.55f, 0.45f);
             changeStart = Time.unscaledTime;
         }
@@ -332,6 +405,10 @@ public static class GildebloonHud
 
     /// <summary>The coins and "-$700"s on the screen now, for tests</summary>
     public static int Flying => Flights.Count;
+
+    /// <summary>The "-$700"s at the cash now, the oldest first, for tests</summary>
+    public static List<TMP_Text> CashPops =>
+        Flights.Where(flight => flight.Pop && flight.Item != null).Select(flight => flight.Item.GetComponent<TMP_Text>()).ToList();
 
     private static Transform? BossDisplay()
     {
@@ -391,9 +468,18 @@ public static class GildebloonHud
         var label = made.GetComponent<TMP_Text>();
         label.text = text;
         label.color = color;
-        // just under the cash, as long as it is
-        var height = cash.rectTransform.rect.height;
-        item.anchoredPosition += new Vector2(0, -height * 0.9f);
+        // just under the cash; the ones still there move down a line, the oldest of too many goes
+        item.anchoredPosition += new Vector2(0, -cash.rectTransform.rect.height * 0.9f);
+        var above = item.anchoredPosition.y;
+        var shown = 1;
+        for (var i = Flights.Count - 1; i >= 0; i--)
+        {
+            var older = Flights[i];
+            if (!older.Pop || older.Item == null) continue;
+            if (++shown > MostPops) older.Seconds = 0;
+            above = Math.Min(older.Item.anchoredPosition.y, above - item.rect.height);
+            older.Item.anchoredPosition = new Vector2(older.Item.anchoredPosition.x, above);
+        }
         Flights.Add(new Flight {Item = item, Start = Time.unscaledTime, Seconds = CashPopSeconds, Pop = true});
     }
 
@@ -523,9 +609,9 @@ public static class GildebloonHud
 
         var height = canvasHeight * 0.045f;
         var width = height * 4.2f;
-        var vault = ModHelperPanel.Create(new Info(Name, canvasHeight * 0.42f, -canvasHeight * 0.12f, width, height)
+        var vault = ModHelperPanel.Create(new Info(Name, 0, 0, width, height)
         {
-            Anchor = new Vector2(0.5f, 1), Pivot = new Vector2(0.5f, 0.5f)
+            Anchor = new Vector2(0.5f, 0.5f), Pivot = new Vector2(0.5f, 0.5f)
         }, VanillaSprites.MainBGPanelBlue);
         vault.transform.SetParent(root, false);
         var group = vault.gameObject.AddComponent<CanvasGroup>();
@@ -533,12 +619,19 @@ public static class GildebloonHud
         group.interactable = false;
 
         vault.AddImage(new Info("Coin", -width / 2 + height * 0.6f, 0, height * 0.85f, height * 0.85f), VanillaSprites.GoldenBloonIcon);
-        var amountText = vault.AddText(new Info("Amount", height * 0.45f, 0, width - height * 1.3f, height * 0.8f), "", height * 0.5f);
-        amountText.Text.color = new Color(1f, 0.85f, 0.3f);
+        var amountText = vault.AddText(new Info("Amount", height * 0.45f, height * 0.08f, width - height * 1.3f, height * 0.65f), "", height * 0.5f);
+        amountText.Text.color = AmountColor;
         ShrinkToFit(amountText.Text);
         var changeText = vault.AddText(new Info("Change", width * 0.5f + height * 1.2f, 0, height * 2.6f, height * 0.8f), "", height * 0.45f);
         ShrinkToFit(changeText.Text);
         changeText.gameObject.SetActive(false);
+
+        // Under the amount, how far it is to the next Toll
+        Bar(vault.transform, "TollBack", height * 0.45f, -height * 0.33f, width - height * 1.5f, height * 0.12f, new Color(0.05f, 0.1f, 0.25f, 0.8f));
+        var toll = Bar(vault.transform, TollName, height * 0.45f, -height * 0.33f, width - height * 1.5f, height * 0.12f, Gold);
+        toll.type = UnityEngine.UI.Image.Type.Filled;
+        toll.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
+        toll.fillAmount = 0;
 
         panelTemplate = vault.gameObject;
 
@@ -558,11 +651,11 @@ public static class GildebloonHud
         bannerText.gameObject.SetActive(false);
         bannerTemplate = bannerText.gameObject;
 
-        // A seized tower's time left, in the middle under the boss panel, where the tower menu doesn't cover it
-        var seized = ModHelperText.Create(new Info("GildebloonSeized", 0, -canvasHeight * 0.2f, canvasHeight * 0.8f, height)
+        // A seized tower's time left, under the Vault, where the tower menu doesn't cover it
+        var seized = ModHelperText.Create(new Info("GildebloonSeized", 0, 0, canvasHeight * 0.8f, height)
         {
-            Anchor = new Vector2(0.5f, 1), Pivot = new Vector2(0.5f, 0.5f)
-        }, "", height * 0.6f);
+            Anchor = new Vector2(0.5f, 0.5f), Pivot = new Vector2(0, 0.5f)
+        }, "", height * 0.6f, TextAlignmentOptions.MidlineLeft);
         seized.transform.SetParent(root, false);
         seized.Text.color = new Color(1f, 0.82f, 0.25f);
         seized.Text.textWrappingMode = TextWrappingModes.NoWrap;
@@ -585,6 +678,34 @@ public static class GildebloonHud
         pop.Text.raycastTarget = false;
         popTemplate = pop.gameObject;
     }
+
+    private const string TollName = "Toll";
+
+    private static UnityEngine.UI.Image Bar(Transform parent, string name, float x, float y, float width, float height, Color color)
+    {
+        var made = new GameObject(name);
+        var rect = made.AddComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.sizeDelta = new Vector2(width, height);
+        rect.anchoredPosition = new Vector2(x, y);
+        var image = made.AddComponent<UnityEngine.UI.Image>();
+        image.sprite = White();
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    /// <summary>A plain white picture to colour, one for the session: a new one for each match would pile up</summary>
+    private static Sprite White()
+    {
+        if (white != null) return white;
+        var texture = Texture2D.whiteTexture;
+        white = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+        white.hideFlags = HideFlags.DontUnloadUnusedAsset;
+        return white;
+    }
+
+    private static Sprite? white;
 
     /// <summary>An amount on one line, smaller when it is too long for its box instead of cut off: "$999,999,999"</summary>
     private static void ShrinkToFit(TMP_Text text)
@@ -613,6 +734,7 @@ public static class GildebloonHud
         amount = panel.transform.Find("Amount").GetComponent<TMP_Text>();
         amountShown = double.NaN;
         change = panel.transform.Find("Change").GetComponent<TMP_Text>();
+        tollFill = panel.transform.Find(TollName).GetComponent<UnityEngine.UI.Image>();
         BuildShield(ui, panel.transform.Find("Coin")?.GetComponent<UnityEngine.UI.Image>());
 
         var bannerCopy = Object.Instantiate(bannerTemplate!, canvas, false);
@@ -624,6 +746,10 @@ public static class GildebloonHud
         seizedCopy.name = "GildebloonSeized";
         seizedCopy.transform.SetSiblingIndex(panel.transform.GetSiblingIndex() + 1);
         seizedLine = seizedCopy.GetComponent<TMP_Text>();
+
+        row = shieldBar != null ? shieldBar.GetComponent<RectTransform>() : ui.hpBarImg.rectTransform;
+        placedAt = new Vector3(float.NaN, 0);
+        Place();
         return true;
     }
 }

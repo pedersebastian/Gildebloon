@@ -33,7 +33,8 @@ bonus if you beat it. The numbers below are its own, before any changes you make
 ### All the time
 
 - **Toll:** every 6 seconds it takes 2% of your cash (Elite: 4%). There is no upper limit, so sitting on a pile of money
-  costs you. Stolen cash does not count as spent in Least Cash.
+  costs you. Stolen cash does not count as spent in Least Cash. Under its health bar you see what is in the Vault, with a bar
+  that fills until the next Toll and turns red just before it: spend before then.
 - **Skittish:** if it loses 10% of its full health within one second, it dashes ahead along the track. It can do this at
   most once every 3 seconds. Near the exit the dash is shorter or doesn't come, so it never dashes out.
 - **Tarnish:** hits from the Alchemist do 50% more damage to it. Damage over time gets no bonus, and that is what the
@@ -89,37 +90,9 @@ instead, unless you choose the boss's own.
 
 The design, the reasons behind the numbers and how it all is built are in [docs/gildebloon.md](docs/gildebloon.md).
 
-## Building and testing
+## Building it yourself
 
-Keep this folder next to `CustomBossChallenge` in Mod Sources.
-
-```
-dotnet build -c Debug
-dotnet test --project UnitTests
-```
-
-The build uses the `CustomBossChallenge.dll` in the game's `Mods` folder (`-p:CbcDll=<path>` for another one). The in-game
-tests run with CBC's script, from CBC's folder:
-
-```
-pwsh -File .github/scripts/Run-InGameTests.ps1 -Language English -Suite full -Mod Gildebloon
-```
-
-`GildebloonLanguageTest` checks the texts in the languages that are hardest to fit. Set `CBC_LANGUAGES` for others, a few at
-a time so that a crash doesn't cost the whole run: `$env:CBC_LANGUAGES = "Dutch,English,Finnish,French"`, or `All`.
-
-`UnityProject/Assets/Editor/BuildGildebloon.cs` (the layout and textures; the portraits come from
-`tools/blender/build-portraits.py`) needs CBC's Unity project: copy it to `UnityProject/Assets/Editor` there, run it as CBC's CONTRIBUTING.md runs `BuildTierLook`, but with
-`-executeMethod BuildGildebloon.Build` and without `-nographics`, and move the new files from CBC's `Bundles/` and
-`Images/` here.
-
-The boss API is described in CBC's `docs/boss-api.md`. The mod's own code uses nothing else of CBC; check a Release
-build (it has no tests, which use more) with:
-
-```
-dotnet build -c Release
-pwsh -File tools/check-cbc-surface.ps1 -Dll <path to the built Gildebloon.dll>
-```
+How to build and test the mod is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## AI disclaimer
 

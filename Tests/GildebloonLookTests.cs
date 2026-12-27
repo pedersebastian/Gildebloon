@@ -266,6 +266,13 @@ public class GildebloonOverlayTest : GildebloonTest
         foreach (var other in InGame.instance.GetBloons().Where(bloon => !bloon.bloonModel.isBoss).ToList()) other.Destroy();
         InGame.instance.SpawnBloons(Gildebloon.CollectorId, 1, 0);
         InGame.instance.SpawnBloons(Gildebloon.BfbCollectorId, 1, 0);
+        // It takes a tenth of a second. Once in many runs (2026-12-26, in a window) they never came: this tells what was there
+        for (var wait = 0f; wait < 5 && GildebloonLook.CollectorLooks < 2; wait += Time.unscaledDeltaTime) yield return null;
+        if (GildebloonLook.CollectorLooks < 2)
+        {
+            Log($"looks {GildebloonLook.CollectorLooks}, time scale {Time.timeScale}, bloons: " + string.Join(", ", InGame.instance.GetBloons().Select(bloon =>
+                $"{bloon.bloonModel.id} at {bloon.distanceTraveled:0}{(bloon.IsDestroyed ? " destroyed" : "")}{(bloon.GetUnityDisplayNode() == null ? " without a display" : "")}{(GildebloonLook.HasLook(bloon) ? " with a look" : "")}")));
+        }
         yield return WaitFor(() => GildebloonLook.CollectorLooks >= 2, "Two Tax Collectors with their look", 10);
         for (var wait = 0f; wait < 4; wait += Time.unscaledDeltaTime)
         {

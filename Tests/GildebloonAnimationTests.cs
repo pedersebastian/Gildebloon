@@ -281,32 +281,32 @@ public class GildebloonShieldLookTest : GildebloonTest
 }
 
 /// <summary>
-/// Tarnish shows (#25): an Alchemist's potions hitting Gildebloon make its modelled body play TarnishHit. The game's
-/// damage can't be hooked, so the look counts a hit right after an acid projectile was at it.
+/// Tarnish shows (#25): an Alchemist's potions hitting Gildebloon make its modelled body play TarnishHit, at the game's
+/// usual speed and in fast forward. Without cash, so no Toll's animation is in the way.
 /// </summary>
-[FullSuiteOnly("plays a game until an Alchemist has hit it")]
+[FullSuiteOnly("plays two games until an Alchemist has hit it a few times")]
 public class GildebloonTarnishTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 20000;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
-        Assert(GildebloonBody.Ready, "The modelled body loaded");
-
-        var bridge = InGame.instance.bridge;
-        var manager = bridge.Simulation.map.spawner.bossBloonManager;
-        bridge.SetFastForward(true);
-        bridge.StartRound();
-        yield return WaitFor(() => manager.CurrentBoss != null, "Gildebloon arriving", 90);
-        var before = GildebloonLook.TarnishHits;
-        var position = manager.CurrentBoss!.Position;
-        // Tarnish is the match's, not the game's (#11)
-        Assert(Gildebloon.HasTarnish(InGame.instance.GetGameModel().GetTowerFromId("Alchemist")), "The match's Alchemist has Tarnish");
-        CreateTowerAt(bridge, new Vector2(position.X + 20, position.Y + 25), InGame.instance.GetGameModel().GetTowerFromId("Alchemist"), costOverride: 0);
-        yield return WaitFor(() => GildebloonLook.TarnishHits > before, "An Alchemist's hit tarnishing it", 40);
-        Log($"tarnished {GildebloonLook.TarnishHits - before} times, last animation {GildebloonLook.LastAnimation}");
-        yield return ToMainMenu();
+        foreach (var fast in new[] {false, true})
+        {
+            // weak, so that a potion is enough of its health to show as a hit
+            yield return SpawnGildebloon(0, health: 0.05f);
+            Assert(GildebloonBody.Ready, "The modelled body loaded");
+            var bridge = InGame.instance.bridge;
+            var boss = bridge.Simulation.map.spawner.bossBloonManager.CurrentBoss!;
+            // Tarnish is the match's, not the game's (#11)
+            Assert(Gildebloon.HasTarnish(InGame.instance.GetGameModel().GetTowerFromId("Alchemist")), "The match's Alchemist has Tarnish");
+            yield return WaitFor(() => GildebloonLook.LastAnimation == "Spawn" && GildebloonLook.CurrentAnimation != "Spawn", "Its arrival played", 10);
+            bridge.SetFastForward(fast);
+            var (before, health, position) = (GildebloonLook.TarnishHits, boss.health, boss.Position);
+            CreateTowerAt(bridge, new Vector2(position.X + 25, position.Y + 25), InGame.instance.GetGameModel().GetTowerFromId("Alchemist"), costOverride: 0);
+            for (var start = Time.realtimeSinceStartup; GildebloonLook.TarnishHits < before + 3 && Time.realtimeSinceStartup - start < 20;) yield return null;
+            Assert(GildebloonLook.TarnishHits >= before + 3, $"An Alchemist's hits tarnish it{(fast ? " in fast forward" : "")}: " +
+                $"{GildebloonLook.TarnishHits - before} times, health {health} -> {boss.health}, gone {boss.IsDestroyed}, last animation {GildebloonLook.LastAnimation}");
+            Log($"{(fast ? "fast forward" : "usual speed")}: tarnished {GildebloonLook.TarnishHits - before} times, health {health} -> {boss.health}");
+            yield return ToMainMenu();
+        }
     }
 }

@@ -136,6 +136,12 @@ public static class GildebloonBrain
         /// <summary>When the shield goes if it isn't broken, how much it had, and how far it had come last frame</summary>
         public readonly BossTimer Shield = new();
         public float ShieldMax;
+
+        /// <summary>
+        /// What the game multiplies a new armour layer by: the challenge's setting for the bosses' health. So a dollar gives
+        /// the same share of its health at every setting. 0 until its first shield is put on.
+        /// </summary>
+        public double ShieldScale;
         public float Distance;
     }
 
@@ -162,6 +168,9 @@ public static class GildebloonBrain
     /// <summary>The seconds until the shield goes, or 0; for the HUD</summary>
     public static float ShieldSecondsLeft =>
         vault is {Armour: > 0} current ? current.Shield.SecondsLeft(lastFrame) : 0;
+
+    /// <summary>How far it is to the next Toll, 1 right after one and 0 as it comes; 0 without a Gildebloon. For the HUD</summary>
+    public static float TollLeft => vault is { } current ? Math.Clamp(current.Toll.SecondsLeft(lastFrame) / TollSeconds, 0, 1) : 0;
 
     /// <summary>What the Gildebloon alive has stolen and not paid back yet, or 0</summary>
     public static double Stolen => vault?.Stolen ?? 0;
@@ -322,10 +331,13 @@ public static class GildebloonBrain
     }
 
     /// <summary>
-    /// How far along the track a boss leaks: its radius past the path's <c>leakDist</c>, well before the path's end
-    /// (measured on six maps in 58.2: right within 2 units on each, and 65 to 158 before the end)
+    /// How far along its path a boss leaks: its radius past the path's <c>leakDist</c>, on most maps well before the path's
+    /// end, but never past the end (Enchanted Glade and Spa Pits have their <c>leakDist</c> there). On a map whose track is
+    /// several paths after each other (Workshop) only the last has one, and the others have -1: there it is where the boss
+    /// goes on to the next. Checked on all 89 maps of 58.2 (2026-12-26, <c>GildebloonMapsTest</c>).
     /// </summary>
-    internal static float ExitOf(Bloon boss) => boss.path.leakDist + boss.bloonModel.radius;
+    internal static float ExitOf(Bloon boss) =>
+        boss.path.leakDist < 0 ? boss.path.Length : Math.Min(boss.path.leakDist + boss.bloonModel.radius, boss.path.Length);
 
     /// <summary>
     /// While the shield is up it moves at <see cref="ShieldedSpeed"/>: what it moved this frame is cut back. When its
@@ -467,31 +479,48 @@ public static class GildebloonBrain
 
     private static void AddShield(Bloon boss, Vault current, double cash, double maxShare)
     {
-        var amount = (int) Math.Round(cash * ShieldPerCashFor(current.Elite, current.Tier));
-        amount = Math.Min(amount, (int) Math.Ceiling(boss.bloonModel.maxHealth * maxShare));
-        amount = Math.Min(amount, ShieldCap(boss) - (int) Math.Ceiling(Armour(boss)));
+        var amount = Math.Round(cash * ShieldPerCashFor(current.Elite, current.Tier));
         if (amount <= 0) return;
 
-        BloonArmour? layer = null;
-        if (boss.armour != null)
+        var before = Armour(boss);
+        var layer = VaultLayer(boss);
+        // One that came back with a retry or a continued game is put on anew, to see what the game makes of it
+        if (layer != null && current.ShieldScale <= 0)
         {
-            foreach (var existing in boss.armour)
+            for (var i = boss.armour.Count; i > 0; i--)
             {
-                if (existing.id == VaultArmour) layer = existing;
+                var first = boss.armour.Dequeue();
+                if (first.id != VaultArmour) boss.armour.Enqueue(first);
             }
+            layer = null;
         }
 
-        if (layer != null)
+        if (layer == null)
         {
-            layer.amount += amount;
-            layer.original = Math.Max(layer.original, layer.amount);
-        }
-        else
-        {
-            boss.AddArmourLayer(new BloonArmour {id = VaultArmour, amount = amount, original = amount});
+            // Only to have the layer and its scale: small enough for any setting, and it gets its real amount below
+            const int probe = 1000;
+            boss.AddArmourLayer(new BloonArmour {id = VaultArmour, amount = probe, original = probe});
+            layer = VaultLayer(boss);
+            if (layer == null) return;
+            current.ShieldScale = layer.amount / (double) probe;
         }
 
+        // The caps are shares of the health it has, so they come after the game's scaling: before it, a boss with twice the
+        // health had a shield of twice the share, and one with half the health half of it (2026-12-26)
+        var added = Math.Min(Math.Round(amount * current.ShieldScale), Math.Ceiling(boss.bloonModel.maxHealth * maxShare));
+        layer.amount = (int) Math.Min(before + added, Math.Max(before, ShieldCap(boss)));
+        layer.original = Math.Max((int) before, layer.amount);
         current.Armour = Armour(boss);
+    }
+
+    private static BloonArmour? VaultLayer(Bloon boss)
+    {
+        if (boss.armour == null) return null;
+        foreach (var layer in boss.armour)
+        {
+            if (layer.id == VaultArmour) return layer;
+        }
+        return null;
     }
 
     /// <summary>Seizes the towers near the boss</summary>
