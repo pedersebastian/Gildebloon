@@ -20,7 +20,8 @@ When `MinCbcVersion` names a CBC that isn't released yet, build CBC's `master` i
 variable `CBC_PRETEND_VERSION` set to that version. GitHub's build fails until the release is out.
 
 The mod's own code uses nothing of CBC but its boss API (CBC's `docs/boss-api.md`), in the version `MinCbcVersion` names.
-Check a Release build, which has no in-game tests, since those use more:
+The in-game tests use only that and `CustomBossChallenge.Api.Testing`, so the check passes for a Debug build too. The names of
+CBC's objects on the screen (`CustomBossPanel` and the like) are the one thing they know beside it. Check a Release build:
 
 ```
 dotnet build -c Release

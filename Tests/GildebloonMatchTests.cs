@@ -2,9 +2,10 @@ using System;
 using System.Collections;
 using System.Linq;
 using BTD_Mod_Helper.Extensions;
+using Il2CppAssets.Scripts.Data.Boss;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -16,11 +17,8 @@ public class GildebloonGameTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 2, SpawnRounds = "40,42"};
-        AssertEquals(Menus.BossEditorSection.PlayProblem(BaseDcm(), options), null, "The setup can be played");
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(WeakBossDcm(), options));
-        Assert(ExtraTiers.HasAllTiers(InGame.instance.GetGameModel(), options), "The match has Gildebloon's tiers");
-        yield return PlayToVictory(options);
+        yield return StartMatch(rounds: [40, 42]);
+        yield return PlayTiers(new(Gildebloon.Boss), new(Gildebloon.Boss));
         yield return ToMainMenu();
     }
 }
@@ -34,22 +32,20 @@ public class GildebloonMixedTest : GildebloonTest
     protected override IEnumerator RunOn()
     {
         // Room between the rounds: a tier that is still alive when the next one is due ends the match
-        var options = new BossOptions {Tiers = 3, SpawnRounds = "40,42,47", TierBosses = "Lych,GildebloonElite,Bloonarius"};
-        Assert(options.UsesModBoss, "The setup has Gildebloon");
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(WeakBossDcm(), options));
+        BossTestTier[] tiers = [new(BossType.Lych), new(Gildebloon.Boss, true), new(BossType.Bloonarius)];
+        yield return StartMatch(rounds: [40, 42, 47], tierBosses: tiers);
         // Gildebloon is one tier of three: the match's towers get its changes all the same (#11)
         var match = InGame.instance.GetGameModel();
         Assert(Gildebloon.HasTarnish(match.GetTowerFromId("Alchemist")), "A match with Gildebloon as one tier has Tarnish");
         Assert(Gildebloon.HasCashGuard(match.GetTowerFromId("MonkeyVillage-003")), "A match with Gildebloon as one tier has the guard");
-        yield return PlayToVictory(options);
+        yield return PlayTiers(tiers);
         yield return ToMainMenu();
     }
 }
 
 /// <summary>
 /// Gildebloon's own rounds, Gold Rush (#25): with Boss Event Rounds a Gildebloon match plays all 140 of them, as the
-/// mod brings them, and freeplay after; without, the default rounds; in CHIMPS the CHIMPS events' rounds, unless the
-/// setup picks the boss's own. In Advanced Mode a Gildebloon tier gets its own boss round.
+/// mod brings them, and freeplay after; without, the default rounds; in CHIMPS the CHIMPS events' rounds. In Advanced Mode a Gildebloon tier gets its own boss round.
 /// </summary>
 [FullSuiteOnly("compares Gold Rush's rounds with the game's in five games")]
 public class GildebloonRoundsTest : GildebloonTest
@@ -57,13 +53,12 @@ public class GildebloonRoundsTest : GildebloonTest
     protected override IEnumerator RunOn()
     {
         var defaults = Il2CppAssets.Scripts.Data.GameData.Instance.RoundSetByName("DefaultRoundSet").rounds;
-        var gold = ChimpsRoundSet.Parse(BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>().RoundSetJson!);
-        string Mine(ChimpsRoundSet.Round round) => string.Join(" ", round.Groups.Select(g => $"{g.Count}x{g.Bloon}@{g.Start * 60f:0}"));
+        var gold = (JArray) JObject.Parse(BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>().RoundSetJson!)["rounds"]!;
+        string Mine(JToken round) => string.Join(" ", round["bloonGroups"]!.Select(g => $"{g["count"]}x{g["bloon"]}@{(float) g["start"]! * 60f:0}"));
         string Game(Il2CppAssets.Scripts.Models.Rounds.RoundModel round) => string.Join(" ", round.groups.Select(g => $"{g.count}x{g.bloon}@{g.start:0}"));
         Il2CppAssets.Scripts.Models.Rounds.RoundModel[] Match() => InGame.instance.GetGameModel().roundSet.rounds.ToArray();
 
-        var on = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40", BossEventRounds = true};
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(BaseDcm(), on));
+        yield return Play(true);
         var rounds = Match();
         AssertEquals(rounds.Length, defaults.Length, "As many rounds as the default, freeplay after them");
         foreach (var number in new[] {11, 39, 63, 79, 119, 139})
@@ -73,26 +68,23 @@ public class GildebloonRoundsTest : GildebloonTest
         Log($"round 39: {Game(rounds[38])}");
         yield return ToMainMenu();
 
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(BaseDcm(), on with {BossEventRounds = false}));
+        yield return Play(false);
         AssertEquals(Game(Match()[38]), Game(defaults[38]), "Without Boss Event Rounds the default round 39");
         yield return ToMainMenu();
 
-        var chimps = BaseDcm();
-        chimps.mode = BossOptions.ChimpsMode;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(chimps, on));
-        AssertEquals(Game(Match()[38]), Mine(ChimpsRoundSet.Rounds(BossOptions.ChimpsBossRoundSet)[38]), "CHIMPS plays the CHIMPS events' rounds");
-        yield return ToMainMenu();
-        chimps = BaseDcm();
-        chimps.mode = BossOptions.ChimpsMode;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(chimps, on with {ChimpsRounds = ChimpsRounds.Own}));
-        AssertEquals(Game(Match()[38]), Mine(gold[38]), "CHIMPS with the boss's own rounds plays Gold Rush");
+        // Which rounds those are is CBC's; the setup can pick the boss's own, which a test's setup has no word for
+        yield return Play(true, chimps: true);
+        Assert(Game(Match()[38]) != Mine(gold[38]) && Game(Match()[38]) != Game(defaults[38]), $"CHIMPS plays the CHIMPS events' rounds: {Game(Match()[38])}");
         yield return ToMainMenu();
 
         // Advanced Mode: Lych's rounds, and Gildebloon's own boss round for its tier
-        var mixed = new BossOptions {Tiers = 2, SpawnRounds = "40,60", TierBosses = "Lych,Gildebloon", BossEventRounds = true};
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(BaseDcm(), mixed));
+        yield return StartBossGame(new BossTestSetup(Gildebloon.Boss)
+            {Tiers = 2, SpawnRounds = [40, 60], TierBosses = [new(BossType.Lych), new(Gildebloon.Boss)], BossEventRounds = true});
         AssertEquals(Game(Match()[59]), Mine(gold[59]), "Gildebloon's tier has its own boss round");
         yield return ToMainMenu();
+
+        IEnumerator Play(bool eventRounds, bool chimps = false) => StartBossGame(new BossTestSetup(Gildebloon.Boss)
+            {Tiers = 1, SpawnRounds = [40], BossEventRounds = eventRounds, Chimps = chimps});
     }
 }
 
@@ -105,11 +97,7 @@ public class GildebloonNoStallTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 1_000_000;
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 1_000_000, health: 1);
 
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -138,10 +126,7 @@ public class GildebloonVaultRetryTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 20000;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 20000);
 
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -190,12 +175,7 @@ public class GildebloonDefeatTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Elite = true, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.lives = dcm.startRules.maxLives = 1;
-        dcm.bloonModifiers.bossSpeedMultiplier = 10;
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(elite: true, lives: 1, speed: 10, health: 1);
         Il2CppAssets.Scripts.Unity.UI_New.GameOver.BossDefeatScreen? found = null;
         yield return LoseAndOpenDefeatScreen(screen => found = screen);
         var texts = string.Join(" | ", found!.GetComponentsInChildren<Il2CppTMPro.TMP_Text>(true)
@@ -312,4 +292,18 @@ public class GildebloonOldShieldTest : GildebloonTest
         Assert(GildebloonBrain.ShieldSecondsLeft < 20, $"It has a time: {GildebloonBrain.ShieldSecondsLeft:0.0} s");
         yield return ToMainMenu();
     }
+}
+
+/// <summary>CBC's ready-made test of a boss: its models, each skull, a retry, a continued game and a victory (#70)</summary>
+[FullSuiteOnly("plays through a tier, a retry, a continued game and a victory")]
+public class GildebloonContractTest : BossContractTest
+{
+    protected override ModCustomBoss Boss => BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>();
+}
+
+/// <summary>The same for the Elite boss</summary>
+[FullSuiteOnly("plays through a tier, a retry, a continued game and a victory")]
+public class GildebloonEliteContractTest : GildebloonContractTest
+{
+    protected override bool Elite => true;
 }

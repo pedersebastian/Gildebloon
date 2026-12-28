@@ -4,7 +4,6 @@ using System.Linq;
 using BTD_Mod_Helper.Extensions;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -17,11 +16,7 @@ public class GildebloonBrainTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 20000;
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 20000, health: 1);
 
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -63,7 +58,7 @@ public class GildebloonBrainTest : GildebloonTest
         Assert(GildebloonBrain.Stolen >= beforeSkull + cashBefore * GildebloonBrain.SkullShare - 1,
             "It seized a share of the cash at the skull, with no cap");
         // The skull's cash is its shield: times its tier's shield per dollar, at most SkullShield of its health
-        var perCash = GildebloonBrain.ShieldPerCashFor(false, TierMath.TierOf(boss.bloonModel.id));
+        var perCash = GildebloonBrain.ShieldPerCashFor(false, Gildebloon.TierOf(boss.bloonModel.id));
         var seized = GildebloonBrain.Stolen - beforeSkull;
         var shield = Math.Min(seized * perCash, Math.Ceiling(boss.bloonModel.maxHealth * GildebloonBrain.SkullShield));
         Log($"shield {Armour(boss)} for {seized} seized, {GildebloonBrain.ShieldSecondsLeft:0.0} s left");
@@ -97,7 +92,7 @@ public class GildebloonBrainTest : GildebloonTest
         // In the player's language, which need not be English, as the game shows it (#291)
         var repossessionTitle = GildebloonTexts.GildebloonRepossessionTitle.Shown();
         var oneFarm = GildebloonTexts.GildebloonFarmLocked.Shown(GildebloonBrain.SeizeSeconds);
-        Assert(banner.Shown().StartsWith(ScreenText.Plain(repossessionTitle), StringComparison.Ordinal) && banner.Shows(oneFarm),
+        Assert(banner.Shown().StartsWith(repossessionTitle, StringComparison.Ordinal) && banner.Shows(oneFarm),
             $"Banner: {banner.Shown()}");
         Assert(GildebloonHud.CashShown > 0, "What it took showed at the cash");
         Assert(GildebloonSeizeLook.RingsShown > 0, "The ring showed how far it reached");
@@ -178,11 +173,7 @@ public class GildebloonSkittishTest : GildebloonTest
         {
             foreach (var (before, dash) in new[] {(400f, Gildebloon.DashDistance), (60f, 30f), (20f, 0f)})
             {
-                var dcm = WeakBossDcm();
-                dcm.map = map;
-                dcm.bloonModifiers.healthMultipliers.boss = 1;
-                dcm.bloonModifiers.bossSpeedMultiplier = 0.1f;
-                yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+                yield return StartMatch(map: map, health: 1, speed: 0.1f);
                 var sim = InGame.instance.bridge.Simulation;
                 var manager = sim.map.spawner.bossBloonManager;
                 manager.SpawnBoss(1, false);
@@ -226,11 +217,7 @@ public class GildebloonShieldTimeTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 50_000;
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 50_000, health: 1);
 
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -273,10 +260,7 @@ public class GildebloonHoldTimeTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.bloonModifiers.healthMultipliers.boss = 30;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(health: 30);
         yield return UntilBossArrives();
         var bridge = InGame.instance.bridge;
         var towers = bridge.Simulation.towerManager;

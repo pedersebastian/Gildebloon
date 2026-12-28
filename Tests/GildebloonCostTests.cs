@@ -5,7 +5,6 @@ using Il2CppAssets.Scripts.Data.Boss;
 using BTD_Mod_Helper.Extensions;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -59,12 +58,7 @@ public class GildebloonCostTest : GildebloonTest
 
     private IEnumerator Match(BossType bossType, bool timeIt)
     {
-        var options = new BossOptions {Boss = bossType, Elite = true, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 50000;
-        dcm.bloonModifiers.healthMultipliers.boss = 20;
-        dcm.bloonModifiers.bossSpeedMultiplier = 0.3f;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(boss: bossType, elite: true, cash: 50000, health: 20, speed: 0.3f);
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
         yield return UntilBossArrives($"Elite {bossType} arriving");
@@ -134,10 +128,7 @@ public class GildebloonProjectileCostTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var dcm = WeakBossDcm();
-        dcm.bloonModifiers.healthMultipliers.boss = 1000;
-        dcm.bloonModifiers.bossSpeedMultiplier = 0.1f;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+        yield return StartMatch(health: 1000, speed: 0.1f);
         var bridge = InGame.instance.bridge;
         yield return UntilBossArrives();
         var model = InGame.instance.GetGameModel();

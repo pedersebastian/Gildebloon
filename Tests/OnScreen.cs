@@ -35,6 +35,21 @@ internal static class OnScreen
         return min.x > max.x ? Rect.zero : At(text.rectTransform, text.transform.TransformPoint(min), text.transform.TransformPoint(max));
     }
 
+    /// <summary>
+    /// What a text shows, without its tags and in the order it is read. The game keeps a right-to-left one reversed, so 40 is 04 in it.
+    /// </summary>
+    public static string Shown(this TMP_Text text)
+    {
+        var shown = Plain(text.text);
+        return text.isRightToLeftText ? string.Concat(shown.Reverse()) : shown;
+    }
+
+    public static bool Shows(this TMP_Text text, string part) => text.Shown().Contains(Plain(part), System.StringComparison.Ordinal);
+
+    public static bool ShowsExactly(this TMP_Text text, string expected) => text.Shown() == Plain(expected);
+
+    private static string Plain(string? text) => System.Text.RegularExpressions.Regex.Replace(text ?? "", "</?[a-z][^<>]*>", "");
+
     public static Rect At(RectTransform on, Vector3 min, Vector3 max)
     {
         var canvas = on.GetComponentInParent<Canvas>().rootCanvas;

@@ -12,7 +12,6 @@ using Il2CppNinjaKiwi.Localization;
 using Il2CppTMPro;
 using Newtonsoft.Json;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 using static GildebloonMod.OnScreen;
 
 namespace GildebloonMod;
@@ -47,7 +46,7 @@ public class GildebloonLanguageTest : GildebloonTest
         {
             language = name;
             yield return ToMainMenu();
-            yield return SwitchTo(TestLanguage.Parse(name)!.Value);
+            yield return SwitchTo(name == "Monkey" ? Language.MonkeyCipher : Enum.Parse<Language>(name));
             var before = problems.Count;
             yield return CheckLanguage();
             Log($"{name}: checked, {problems.Count - before} problem(s)");
@@ -58,12 +57,19 @@ public class GildebloonLanguageTest : GildebloonTest
         AssertEquals(string.Join("\n", problems), "", "Texts that don't show as they should");
     }
 
+    /// <summary>The languages BTD6 has; Monkey is the game's joke, with English texts for what it lacks</summary>
+    private static readonly string[] All =
+    [
+        "English", "Arabic", "ChineseSimplified", "ChineseTraditional", "Danish", "Dutch", "Finnish", "French", "German", "Italian", "Japanese",
+        "Korean", "Norwegian", "Polish", "Portuguese_Brazil", "Russian", "Spanish", "Spanish_LATAM", "Swedish", "Thai", "Turkish", "Monkey"
+    ];
+
     private static string[] Picked()
     {
         var picked = System.Environment.GetEnvironmentVariable("CBC_LANGUAGES")?
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (picked is not {Length: > 0}) return Hard;
-        return picked.Contains("All") ? LocalizationTest.Languages.Append("Monkey").ToArray() : picked;
+        return picked.Contains("All") ? All : picked;
     }
 
     private IEnumerator SwitchTo(Language wanted)
@@ -244,7 +250,9 @@ public class GildebloonLanguageTest : GildebloonTest
     }
 
     /// <summary>The same but for spaces, which the game adds between Japanese and Latin words</summary>
-    private static bool Same(string shown, string expected) => ScreenText.WithoutSpaces(shown) == ScreenText.WithoutSpaces(expected);
+    private static bool Same(string shown, string expected) => WithoutSpaces(shown) == WithoutSpaces(expected);
+
+    private static string WithoutSpaces(string text) => string.Concat(text.Where(letter => !char.IsWhiteSpace(letter)));
 
     private void Expect(bool condition, string problem)
     {

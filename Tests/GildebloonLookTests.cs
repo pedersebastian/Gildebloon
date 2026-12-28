@@ -2,9 +2,9 @@ using System;
 using System.Collections;
 using System.Linq;
 using BTD_Mod_Helper.Extensions;
+using Il2CppAssets.Scripts.Data.Boss;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -23,8 +23,7 @@ public class GildebloonLookTest : GildebloonTest
         Assert(GildebloonBoss.PortraitFor("GildebloonElite") != BTD_Mod_Helper.Api.Enums.VanillaSprites.GoldenBloonIcon,
             "Elite Gildebloon's portrait is in the mod");
 
-        var options = new BossOptions {Tiers = 2, SpawnRounds = "40,41", TierBosses = "Gildebloon,GildebloonElite"};
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(WeakBossDcm(), options));
+        yield return StartMatch(rounds: [40, 41], tierBosses: [new(Gildebloon.Boss), new(Gildebloon.Boss, true)]);
         var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
         foreach (var tier in new[] {1, 2})
         {
@@ -106,10 +105,7 @@ public class GildebloonNoBloonariusTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Elite = true, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(elite: true, health: 1);
         yield return WaitFor(() => GildebloonMapLook.Pile != null, "The pile of money on the map", 10);
         // The gold takes the place of the game's effect round the map, so it follows the Ambient Map Effects setting (BTD6 58.0)
         var ambient = BossScreen.AmbientMapEffectsEnabled;
@@ -121,8 +117,7 @@ public class GildebloonNoBloonariusTest : GildebloonTest
         }
         else Assert(GildebloonMapOoze.Shown == null, "No gold round the map with ambient map effects off");
         Assert(GildebloonMapLook.Modelled, "The pile is the one modelled in Blender (gildebloon-pile.mesh.gz)");
-        Assert(Visuals.BossPresentation.MapEffects.All(name => !name.Contains("Bloonarius") ||
-                UnityEngine.GameObject.Find(name) == null), $"Bloonarius's map effects are hidden: {string.Join(", ", Visuals.BossPresentation.MapEffects)}");
+        Assert(MapEffects().All(name => !name.Contains("Bloonarius")), $"Bloonarius's map effects are hidden: {string.Join(", ", MapEffects())}");
         AssertNoBloonarius("before the boss");
         yield return Screenshot("gildebloon-pile");
 
@@ -202,16 +197,14 @@ public class GildebloonNoBloonariusTest : GildebloonTest
         yield return ToMainMenu();
 
         // Advanced Mode: Lych's effects, then Gildebloon's pile, then Lych's again
-        options = new BossOptions {Tiers = 3, SpawnRounds = "40,41,42", TierBosses = "Lych,Gildebloon,Lych"};
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(WeakBossDcm(), options));
+        yield return StartMatch(rounds: [40, 41, 42], tierBosses: [new(BossType.Lych), new(Gildebloon.Boss), new(BossType.Lych)]);
         manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
         foreach (var tier in new[] {1, 2, 3})
         {
             manager.SpawnBoss(tier, false);
             yield return new WaitForSecondsRealtime(1.5f);
-            var effects = string.Join(", ", Visuals.BossPresentation.MapEffects);
-            var active = Visuals.BossPresentation.MapEffects.Count(name => UnityEngine.GameObject.Find(name) != null);
-            Log($"tier {tier}: effects {effects} ({active} shown), pile {GildebloonMapLook.Pile != null}");
+            var effects = MapEffects();
+            Log($"tier {tier}: effects {string.Join(", ", effects)}, pile {GildebloonMapLook.Pile != null}");
             if (tier == 2)
             {
                 AssertNotNull(GildebloonMapLook.Pile, "Gildebloon's pile");
@@ -223,13 +216,17 @@ public class GildebloonNoBloonariusTest : GildebloonTest
             {
                 Assert(GildebloonMapLook.Pile == null, $"No pile at tier {tier}");
                 Assert(GildebloonMapOoze.Shown == null, $"No Gildebloon glow round the map at tier {tier}, a game boss's");
-                Assert(effects.Length == 0 || active > 0, $"Lych's effects show at tier {tier}");
+                Assert(effects.Any(name => name.Contains("Lych")), $"Lych's effects show at tier {tier}: {string.Join(", ", effects)}");
             }
             manager.CurrentBoss?.Destroy();
             yield return new WaitForSecondsRealtime(1);
         }
         yield return ToMainMenu();
     }
+
+    /// <summary>The names of the game's boss effects that show on the map: one round it and one along the track</summary>
+    private static string[] MapEffects() => BossScreen.MapRoot() is not { } map ? [] : Enumerable.Range(0, map.childCount).Select(i => map.GetChild(i).gameObject)
+        .Where(effect => effect.activeSelf && (effect.name.EndsWith("AmbientMapFx(Clone)") || effect.name.EndsWith("TrackFx(Clone)"))).Select(effect => effect.name).ToArray();
 
     private void AssertNoBloonarius(string when)
     {
@@ -250,12 +247,7 @@ public class GildebloonOverlayTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 20000;
-        dcm.bloonModifiers.healthMultipliers.boss = 30;
-        dcm.bloonModifiers.bossSpeedMultiplier = 0.2f;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 20000, health: 30, speed: 0.2f);
         Assert(GildebloonBody.Ready, "The modelled body loaded");
 
         var bridge = InGame.instance.bridge;
@@ -345,12 +337,7 @@ public class GildebloonCoatsTest : GildebloonTest
         var failed = new System.Collections.Generic.List<string>();
         foreach (var (tower, overlay, coat) in Steps)
         {
-            var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-            var dcm = WeakBossDcm();
-            dcm.startRules.cash = 20000;
-            dcm.bloonModifiers.healthMultipliers.boss = 30;
-            dcm.bloonModifiers.bossSpeedMultiplier = 0.2f;
-            yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+            yield return StartMatch(cash: 20000, health: 30, speed: 0.2f);
             Assert(GildebloonBody.Ready, "The modelled body loaded");
             var bridge = InGame.instance.bridge;
             var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -396,9 +383,7 @@ public class GildebloonCollectorSizeTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch();
         Assert(GildebloonBody.Ready, "The modelled body loaded");
 
         foreach (var kind in Gildebloon.CollectorKinds)
@@ -441,14 +426,7 @@ public class GildebloonSharedDisplayTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var dcm = WeakBossDcm();
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        dcm.bloonModifiers.bossSpeedMultiplier = 0.2f;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions
-        {
-            Tiers = 7, SpawnRounds = "40,41,42,43,44,45,46",
-            TierBosses = "Gildebloon,Bloonarius,Gildebloon,Gildebloon,Gildebloon,Bloonarius,Gildebloon"
-        }));
+        yield return StartMatch(rounds: [40, 41, 42, 43, 44, 45, 46], tierBosses: [new(Gildebloon.Boss), new(BossType.Bloonarius), new(Gildebloon.Boss), new(Gildebloon.Boss), new(Gildebloon.Boss), new(BossType.Bloonarius), new(Gildebloon.Boss)], health: 1, speed: 0.2f);
         var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
 
         manager.SpawnBoss(5, false);
@@ -502,9 +480,7 @@ public class GildebloonMapChangesTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var dcm = WeakBossDcm();
-        dcm.bloonModifiers.healthMultipliers.boss = 30;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+        yield return StartMatch(health: 30);
         var bridge = InGame.instance.bridge;
         var towers = bridge.Simulation.towerManager;
 

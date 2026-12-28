@@ -5,7 +5,6 @@ using System.Linq;
 using BTD_Mod_Helper.Extensions;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -20,11 +19,7 @@ public class GildebloonEveryTierTest : GildebloonTest
     {
         foreach (var elite in new[] {false, true})
         {
-            var dcm = WeakBossDcm();
-            dcm.disableDoubleCash = true;
-            dcm.bloonModifiers.healthMultipliers.boss = 1;
-            dcm.bloonModifiers.bossSpeedMultiplier = 0.2f;
-            yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Elite = elite, Tiers = 5}));
+            yield return StartMatch(elite: elite, tiers: 5, doubleCash: false, health: 1, speed: 0.2f);
             var bridge = InGame.instance.bridge;
             var manager = bridge.Simulation.map.spawner.bossBloonManager;
             for (var tier = 1; tier <= 5; tier++)
@@ -90,11 +85,7 @@ public class GildebloonMapsTest : GildebloonTest
         var problems = new List<string>();
         foreach (var map in Picked())
         {
-            var dcm = WeakBossDcm();
-            dcm.map = map;
-            dcm.bloonModifiers.healthMultipliers.boss = 1;
-            dcm.bloonModifiers.bossSpeedMultiplier = 0.1f;
-            yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+            yield return StartMatch(map: map, health: 1, speed: 0.1f);
             var sim = InGame.instance.bridge.Simulation;
             sim.map.spawner.bossBloonManager.SpawnBoss(1, false);
             yield return WaitFor(() => GildebloonBrain.Active && GildebloonLook.Look != null, $"Gildebloon and its look on {map}", 15);

@@ -7,7 +7,6 @@ using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame.TowerSelectionMenu;
 using Il2CppTMPro;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 using static GildebloonMod.OnScreen;
 
 namespace GildebloonMod;
