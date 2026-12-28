@@ -60,7 +60,7 @@ takes it past a skull. At each one:
 - It sends **Tax Collectors**, golden MOAB-class bloons. One that leaks costs no lives, but takes a share of your cash:
   MOAB 5%, BFB 8%, ZOMG 10%, fortified ZOMG 12%. While Gildebloon is alive, that cash goes into the Vault.
 
-![Elite Gildebloon sending a Tax Collector at a skull](docs/tax-collector.jpg)
+![Gildebloon with a Tax Collector ahead of it and a bigger one behind](docs/tax-collector.jpg)
 
 ### Beating it
 

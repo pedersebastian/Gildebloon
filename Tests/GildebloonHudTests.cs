@@ -20,8 +20,9 @@ public class GildebloonTollBarTest : GildebloonTest
         yield return WaitFor(() => Vault != null, "The Vault", 10);
         var stolen = GildebloonBrain.TotalStolen;
         yield return WaitForEachFrame(() => GildebloonBrain.TotalStolen > stolen, "The first Toll", 15);
-        yield return null;
-        yield return null;
+        // the panel is told of it in the next simulation frame
+        yield return WaitFrames(2);
+        yield return DrawFrames();
         var time = InGame.instance.bridge.Simulation.time;
         var start = time.elapsed;
         Assert(VaultGauge < 0.1f, $"The bar starts over after a Toll: {VaultGauge:0.00}");
