@@ -33,22 +33,20 @@ Some things the game has for this do nothing on a boss, so they are the mod's ow
 
 ## What it does in a match
 
-The brain runs once each simulation frame (CBC's `OnTick`) and times everything in those frames, so fast forward plays out the
-same.
+What it does and when is said to CBC once a match (`GildebloonBrain.Plan`), and the brain runs once each simulation frame too
+(CBC's `OnTick`). All times are counted in those frames, so fast forward plays out the same.
 
 - **What it takes** is a share of the cash, with no cap, so sitting on cash costs: a Toll every 6 s takes 2 % (Elite 4 %), a
-  skull 10 % (Elite 15 %). Taking cash with the simulation's `RemoveCash` doesn't count as spent for Least Cash. In single
-  player the only cash manager has index -1.
+  skull 10 % (Elite 15 %). What CBC's `TakeCash` takes doesn't count as spent for Least Cash.
 - **The Payout** is what it took and a fifth more. In CHIMPS it is only what it took, and Elite earns no Interest there: that
   would be cash from nothing (#3).
-- **The shield** is an armour layer, `GildeVault`, and comes only at a skull, from the cash seized there: at most 10 % of its
-  health (Elite 15 %), for 8 s (Elite 10 s) after the skull's invulnerability. While it is up Gildebloon moves at half speed;
-  the brain cuts back what it moved each frame, since bosses ignore slows. So it always gets on between skulls, and the shield
+- **The shield** is CBC's (`AddShield`), and comes only at a skull, from the cash seized there: at most 10 % of its
+  health (Elite 15 %), for 8 s (Elite 10 s) after the skull's invulnerability. While it is up Gildebloon moves at half speed
+  (`SetSpeed`). So it always gets on between skulls, and the shield
   is a short race you can see. `ShieldPerCash` gives more shield for a dollar at higher tiers, where its health has grown more
-  than the player's cash.
-- **Skittish** moves it 60 ahead with `Bloon.SetPath` after it loses 10 % of its health within a second, but stops 30 before
-  the exit (#46). A boss leaks its radius past the path's `leakDist` or at the path's end,
-  whichever comes first (`ExitOf`).
+  than the player's cash. A shield with a time isn't saved with the round, so it is gone after a retry and in a continued game.
+  One from a game saved before CBC 2.19.0 is an armour layer of Gildebloon's own, `GildeVault`, which is taken away.
+- **Skittish** moves it 60 ahead (`Dash`) after it loses 10 % of its health within a second, but stops 30 before the exit (#46).
 - **The towers it seizes** are held with CBC's `Freeze` and `LockSelling`. Those can't be ended early, and the towers must go
   free when Gildebloon is beaten, so the brain keeps its own list and asks for two frames at a time (`Hold`). CBC leaves them
   out of the round's save, so a tower isn't frozen for good after Retry Last Round.

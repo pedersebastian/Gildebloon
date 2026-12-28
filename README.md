@@ -19,7 +19,7 @@ Creator once both are [installed](#installation).
 
 1. Install [MelonLoader](https://melonwiki.xyz/) (0.7.3 or newer) and
    [BTD6 Mod Helper](https://github.com/gurrenm3/BTD-Mod-Helper#readme) (3.6.9 or newer).
-2. Install [Custom Boss Challenge](https://github.com/pedersebastian/CustomBossChallenge#installation), 2.18.0 or newer.
+2. Install [Custom Boss Challenge](https://github.com/pedersebastian/CustomBossChallenge#installation), 2.19.0 or newer.
    With an older one, Gildebloon is left out.
 3. Download `Gildebloon.dll` from the [latest release](https://github.com/pedersebastian/Gildebloon/releases/latest) and
    put it in the `Mods` folder of your BTD6 installation.

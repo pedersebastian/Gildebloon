@@ -137,7 +137,7 @@ public class GildebloonExtraTierTest : GildebloonTest
                 boss.Damage(boss.bloonModel.maxHealth * (1 - skull + 0.01f), null, false, false, false, null, Il2Cpp.BloonProperties.None,
                     Il2Cpp.BloonProperties.None, false, true, true, true, new Il2CppSystem.Nullable<int>());
                 yield return WaitFor(() => GildebloonHud.Repossessions > repossessions, $"{id}'s Repossession", 10);
-                Assert(GildebloonBrain.Armour(boss) > 0, $"{id} has its shield");
+                Assert(Armour(boss) > 0, $"{id} has its shield");
                 var collector = Gildebloon.CollectorFor(elite, tier);
                 var seen = new System.Collections.Generic.HashSet<IntPtr>();
                 yield return WaitForEachFrame(() =>
@@ -145,7 +145,7 @@ public class GildebloonExtraTierTest : GildebloonTest
                     foreach (var bloon in InGame.instance.GetBloons().Where(bloon => bloon.bloonModel.id == collector)) seen.Add(bloon.Pointer);
                     return seen.Count >= sent;
                 }, $"{id}'s {sent} Tax Collectors, one a second", 40);
-                Log($"{id}: {boss.bloonModel.maxHealth} health, shield {GildebloonBrain.Armour(boss)}, {seen.Count} {collector}");
+                Log($"{id}: {boss.bloonModel.maxHealth} health, shield {Armour(boss)}, {seen.Count} {collector}");
 
                 foreach (var bloon in InGame.instance.GetBloons().ToList()) bloon.Destroy();
                 yield return WaitFor(() => !GildebloonBrain.Active, $"{id} leaving", 5);

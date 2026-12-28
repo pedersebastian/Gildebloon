@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using BTD_Mod_Helper;
-using Il2CppAssets.Scripts.Simulation;
 using Il2CppAssets.Scripts.Simulation.Bloons;
 using Il2CppAssets.Scripts.Simulation.Towers;
 
@@ -20,8 +19,8 @@ namespace GildebloonMod;
 /// <item><b>Tax Collectors</b> that leak steal cash instead of lives.</item>
 /// <item><b>Payout</b>: when it is beaten the player gets the Vault back, with a fifth more outside CHIMPS.</item>
 /// </list>
-/// Everything is timed in simulation frames (<see cref="BossTimer"/>), so fast forward plays out the same. Taking cash
-/// with the simulation's own RemoveCash doesn't count as cash spent for Least Cash.
+/// When it does each is said to CBC once a match (<see cref="Plan"/>). Everything is timed in simulation frames, so fast
+/// forward plays out the same. What CBC takes from the cash doesn't count as cash spent for Least Cash.
 /// </summary>
 public static class GildebloonBrain
 {
@@ -107,42 +106,28 @@ public static class GildebloonBrain
 
     public const double EliteSkullShare = 0.15;
 
-    public const string VaultArmour = "GildeVault";
+    /// <summary>The armour layer that was its shield before CBC 2.19.0 had one; a game saved then can still have it</summary>
+    internal const string OldShieldLayer = "GildeVault";
 
     public const string FarmBaseId = "BananaFarm";
-
-    /// <summary>The single player's cash manager; there is no player 0 in single player (docs/gildebloon.md)</summary>
-    private const int CashIndex = -1;
 
     private sealed class Vault
     {
         public string BossId = "";
-        public bool Elite;
         public int Tier;
         public double Stolen;
-        public readonly BossTimer Toll = new();
-        public readonly BossTimer Interest = new();
+
+        /// <summary>Runs until the next Toll, which CBC counts too (<see cref="Plan"/>): for the HUD</summary>
+        public readonly BossTimer NextToll = new();
 
         /// <summary>Started over by every hit; Interest comes only once it is due</summary>
         public readonly BossTimer Quiet = new();
 
-        /// <summary>Runs after a dash, until it can dash again</summary>
-        public readonly BossTimer DashCooldown = new();
-        public float Armour;
+        /// <summary>The shield, the most it has been and the seconds it has left, as they were last frame</summary>
+        public float Shield, ShieldMax, ShieldSeconds;
 
-        /// <summary>It went past a skull this frame (<see cref="SkullReached"/>): the Repossession is still to come</summary>
-        public bool AtSkull;
-
-        /// <summary>When the shield goes if it isn't broken, how much it had, and how far it had come last frame</summary>
-        public readonly BossTimer Shield = new();
-        public float ShieldMax;
-
-        /// <summary>
-        /// What the game multiplies a new armour layer by: the challenge's setting for the bosses' health. So a dollar gives
-        /// the same share of its health at every setting. 0 until its first shield is put on.
-        /// </summary>
-        public double ShieldScale;
-        public float Distance;
+        /// <summary>The frame of the last Repossession: two skulls passed at once are one</summary>
+        public long RepossessedAt = -1;
     }
 
     /// <summary>How many times Gildebloon dashed this match, for tests</summary>
@@ -162,15 +147,17 @@ public static class GildebloonBrain
     /// </summary>
     private const int HoldFrames = 2;
 
+    /// <summary>Whether the shield is up; for the look</summary>
+    public static bool Shielded => vault is {Shield: > 0};
+
     /// <summary>How much of the shield is left, 0-1, or 0 without one; for the HUD</summary>
-    public static float ShieldLeft => vault is {ShieldMax: > 0} current ? Math.Clamp(current.Armour / current.ShieldMax, 0, 1) : 0;
+    public static float ShieldLeft => vault is {ShieldMax: > 0} current ? Math.Clamp(current.Shield / current.ShieldMax, 0, 1) : 0;
 
     /// <summary>The seconds until the shield goes, or 0; for the HUD</summary>
-    public static float ShieldSecondsLeft =>
-        vault is {Armour: > 0} current ? current.Shield.SecondsLeft(lastFrame) : 0;
+    public static float ShieldSecondsLeft => vault is {Shield: > 0} current ? current.ShieldSeconds : 0;
 
     /// <summary>How far it is to the next Toll, 1 right after one and 0 as it comes; 0 without a Gildebloon. For the HUD</summary>
-    public static float TollLeft => vault is { } current ? Math.Clamp(current.Toll.SecondsLeft(lastFrame) / TollSeconds, 0, 1) : 0;
+    public static float TollLeft => vault is { } current ? Math.Clamp(current.NextToll.SecondsLeft(lastFrame) / TollSeconds, 0, 1) : 0;
 
     /// <summary>What the Gildebloon alive has stolen and not paid back yet, or 0</summary>
     public static double Stolen => vault?.Stolen ?? 0;
@@ -246,154 +233,119 @@ public static class GildebloonBrain
         Dashes = 0;
     }
 
+    /// <summary>What it does when, for a new match. CBC does these after <see cref="Tick"/>, while it is alive.</summary>
+    public static void Plan(BossAbilities abilities) => abilities
+        // The rest is longer than the time the hits are counted over, so the hits of one dash don't make the next
+        .WhenHurt(Gildebloon.SkittishShare, Gildebloon.SkittishSeconds, Gildebloon.DashCooldownSeconds, Skittish)
+        .Every(TollSeconds, Toll)
+        .Every(1, Interest)
+        .WhenShieldBroken(boss => boss.ResetSpeed())
+        // After the dash: a big hit can do both, and the towers seized are the ones near where it dashed to
+        .AtEachSkull(boss => boss.After(0, Repossess));
+
     /// <summary>Runs one simulation frame</summary>
     public static void Tick(BossTickContext context)
     {
-        if (context.Sim is not { } sim) return;
-        var frame = context.Frame;
-        lastFrame = frame;
+        if (context.Sim == null) return;
+        lastFrame = context.Frame;
 
         if (context.OwnBoss is not { } boss)
         {
-            if (vault != null) Gone(sim, context);
+            if (vault != null) Gone(context);
             return;
         }
 
-        if (vault == null || vault.BossId != boss.bloonModel.id) vault = Start(boss, frame);
-        var current = vault;
+        if (vault == null || vault.BossId != boss.bloonModel.id) vault = Start(context, boss);
         Hold(context);
 
-        // Anything that took health or shield counts as a hit
-        var armour = Armour(boss);
-        if (context.HealthLost > 0 || armour < current.Armour) current.Quiet.Start(frame, InterestQuietSeconds);
-        current.Armour = armour;
-        Shielded(boss, current, frame);
-        Skittish(context, boss, current);
-        current.Distance = boss.DistanceTraveled;
-
-        if (current.Toll.Every(frame, TollSeconds))
+        // Anything that took health or shield counts as a hit, but not a shield whose time is up
+        var shield = context.Shield;
+        if (context.HealthLost > 0 || context.ShieldBroken || shield > 0 && shield < vault.Shield)
         {
-            Steal(sim, boss, current, Cash(sim) * (current.Elite ? EliteTollShare : TollShare), 0);
+            vault.Quiet.Start(context.Frame, InterestQuietSeconds);
         }
-
-        // Not in CHIMPS, where the Payout is only what it took: Interest there would be cash from nothing (#3)
-        if (current.Elite && !context.IsChimps && current.Interest.Every(frame, 1) && current.Quiet.IsDue(frame) && current.Stolen > 0)
-        {
-            var interest = Math.Floor(current.Stolen * InterestShare);
-            current.Stolen += interest;
-            if (interest > 0) Tell(InterestAdded, interest);
-        }
-
-        if (current.AtSkull)
-        {
-            current.AtSkull = false;
-            var before = current.Stolen;
-            Steal(sim, boss, current, Cash(sim) * (current.Elite ? EliteSkullShare : SkullShare),
-                current.Elite ? EliteSkullShield : SkullShield);
-            if (Armour(boss) > 0)
-            {
-                // counted from when it can be hurt again, after the skull's moment of invulnerability
-                current.Shield.Start(frame, Gildebloon.SkullSeconds + (current.Elite ? EliteShieldSeconds : ShieldSeconds));
-                current.ShieldMax = Armour(boss);
-            }
-            var radius = SeizeRadiusFor(current.Tier);
-            var (frozen, farms) = Repossess(context, boss, radius);
-            Tell(Repossessed, new Repossession(current.Stolen - before, frozen, farms, radius, boss));
-        }
+        SeeShield(context, vault);
     }
 
-    /// <summary>
-    /// It went past a skull. CBC tells this before the frame's <see cref="Tick"/>, which does the Repossession after a dash:
-    /// a big hit can do both, and the towers seized are the ones near where it dashed to.
-    /// </summary>
-    public static void SkullReached()
+    /// <summary>Notes the shield for the HUD and the look, which ask between frames</summary>
+    private static void SeeShield(BossContext context, Vault current) =>
+        (current.Shield, current.ShieldMax, current.ShieldSeconds) = (context.Shield, context.MaxShield, context.ShieldSecondsLeft);
+
+    private static void Toll(BossContext context)
     {
-        if (vault != null) vault.AtSkull = true;
+        if (vault is not { } current) return;
+        current.NextToll.Start(context.Frame, TollSeconds);
+        Steal(context, current, context.Elite ? EliteTollShare : TollShare);
+    }
+
+    /// <summary>Not in CHIMPS, where the Payout is only what it took: Interest there would be cash from nothing (#3)</summary>
+    private static void Interest(BossContext context)
+    {
+        if (vault is not {Stolen: > 0} current || !context.Elite || context.IsChimps || !current.Quiet.IsDue(context.Frame)) return;
+        var interest = Math.Floor(current.Stolen * InterestShare);
+        current.Stolen += interest;
+        if (interest > 0) Tell(InterestAdded, interest);
     }
 
     /// <summary>
     /// Skittish: losing <see cref="Gildebloon.SkittishShare"/> of its health within <see cref="Gildebloon.SkittishSeconds"/>
-    /// makes it dash <see cref="Gildebloon.DashDistance"/> ahead along the track, not again for a few seconds, and never
-    /// out of the exit (#46)
+    /// makes it dash <see cref="Gildebloon.DashDistance"/> ahead along the track, and never out of the exit (#46)
     /// </summary>
-    private static void Skittish(BossTickContext context, Bloon boss, Vault current)
+    private static void Skittish(BossContext context)
     {
-        if (current.DashCooldown.SecondsLeft(context.Frame) > 0 || boss.health <= 0) return;
-        if (context.DamageShareInLast(Gildebloon.SkittishSeconds) < Gildebloon.SkittishShare) return;
-
-        var ahead = Math.Min(Gildebloon.DashDistance, ExitOf(boss) - Gildebloon.DashStopsBefore - boss.DistanceTraveled);
-        if (ahead < Gildebloon.ShortestDash) return;
-
-        // Longer than the time the hits are counted over, so the hits of one dash don't make the next
-        current.DashCooldown.Start(context.Frame, Gildebloon.DashCooldownSeconds);
-        boss.SetPath(boss.path, boss.DistanceTraveled + ahead, true);
-        Dashes++;
+        if (context.DistanceToExit - Gildebloon.DashStopsBefore < Gildebloon.ShortestDash) return;
+        if (context.Dash(Gildebloon.DashDistance, Gildebloon.DashStopsBefore) > 0) Dashes++;
     }
 
-    /// <summary>
-    /// How far along its path a boss leaks: its radius past the path's <c>leakDist</c>, on most maps well before the path's
-    /// end, but never past the end (Enchanted Glade and Spa Pits have their <c>leakDist</c> there). On a map whose track is
-    /// several paths after each other (Workshop) only the last has one, and the others have -1: there it is where the boss
-    /// goes on to the next. Checked on all 89 maps of 58.2 (2026-12-26, <c>GildebloonMapsTest</c>).
-    /// </summary>
-    internal static float ExitOf(Bloon boss) =>
-        boss.path.leakDist < 0 ? boss.path.Length : Math.Min(boss.path.leakDist + boss.bloonModel.radius, boss.path.Length);
-
-    /// <summary>
-    /// While the shield is up it moves at <see cref="ShieldedSpeed"/>: what it moved this frame is cut back. When its
-    /// time is up the shield goes (the look plays VaultBreak as for a broken one).
-    /// </summary>
-    private static void Shielded(Bloon boss, Vault current, long frame)
+    /// <summary>What it does at a skull: takes cash, puts on a shield made of it and seizes the towers near it</summary>
+    private static void Repossess(BossContext context)
     {
-        if (current.Armour <= 0) return;
-        if (current.Shield.IsDue(frame))
-        {
-            ClearShield(boss);
-            current.Armour = Armour(boss);
-            return;
-        }
+        if (vault is not { } current || context.OwnBoss is not { } boss || !context.IsAlive || current.RepossessedAt == context.Frame) return;
+        current.RepossessedAt = context.Frame;
 
-        var moved = boss.DistanceTraveled - current.Distance;
-        if (moved > 0 && moved < 50) boss.SetPath(boss.path, current.Distance + moved * ShieldedSpeed, true);
+        var taken = Steal(context, current, context.Elite ? EliteSkullShare : SkullShare);
+        PutShield(context, boss, current, taken);
+        var radius = SeizeRadiusFor(current.Tier);
+        var (frozen, farms) = Seize(context, boss, radius);
+        Tell(Repossessed, new Repossession(taken, frozen, farms, radius, boss));
     }
 
-    private static void ClearShield(Bloon boss)
-    {
-        if (boss.armour == null) return;
-        foreach (var layer in boss.armour)
-        {
-            if (layer.id == VaultArmour) layer.amount = 0;
-        }
-    }
-
-    private static Vault Start(Bloon boss, long frame)
+    private static Vault Start(BossTickContext context, Bloon boss)
     {
         var id = boss.bloonModel.id;
-        var elite = Gildebloon.IsElite(id);
         var tier = Gildebloon.TierOf(id);
-        var factor = ShieldPerCashFor(elite, tier);
-        // A boss brought back by a retry or a continued game keeps its shield, and its Vault is what was saved with the
-        // round; without that (another tier's, or none) it is worked out from the shield
-        var armour = Armour(boss);
-        var stolen = resumed is { } saved && saved.Tier == tier ? saved.Stolen : Math.Floor(armour / factor);
+        DropOldShield(boss);
+        // A boss brought back by a retry or a continued game has the Vault that was saved with the round
+        var stolen = resumed is { } saved && saved.Tier == tier ? saved.Stolen : 0;
         resumed = null;
-        ModHelper.Msg<ModMain>($"{id} arrives{(armour > 0 ? $" with {armour} shield" : "")}");
-        var started = new Vault
-        {
-            BossId = id, Elite = elite, Tier = tier, Stolen = stolen,
-            Armour = armour, Distance = boss.DistanceTraveled, ShieldMax = armour
-        };
-        started.Toll.Start(frame, TollSeconds);
-        started.Interest.Start(frame, 1);
-        started.Quiet.Start(frame, InterestQuietSeconds);
-        started.Shield.Start(frame, elite ? EliteShieldSeconds : ShieldSeconds);
+        ModHelper.Msg<ModMain>($"{id} arrives");
+        var started = new Vault {BossId = id, Tier = tier, Stolen = stolen};
+        started.NextToll.Start(context.Frame, TollSeconds);
+        started.Quiet.Start(context.Frame, InterestQuietSeconds);
         return started;
+    }
+
+    /// <summary>
+    /// Takes away the shield of a game that was saved before CBC had one. CBC doesn't know it, so it would never run out; one
+    /// of CBC's with a time isn't saved with the round either.
+    /// </summary>
+    private static void DropOldShield(Bloon boss)
+    {
+        if (boss.armour == null) return;
+        var dropped = false;
+        for (var i = boss.armour.Count; i > 0; i--)
+        {
+            var layer = boss.armour.Dequeue();
+            if (layer.id == OldShieldLayer) dropped = true;
+            else boss.armour.Enqueue(layer);
+        }
+        if (dropped) boss.UpdateArmourDamageState();
     }
 
     /// <summary>
     /// The Gildebloon being run is gone: beaten, it pays back what it stole; leaked, the game is over anyway
     /// </summary>
-    private static void Gone(Simulation sim, BossTickContext context)
+    private static void Gone(BossTickContext context)
     {
         var gone = vault!;
         vault = null;
@@ -401,34 +353,22 @@ public static class GildebloonBrain
         Seized.Clear();
         if (context.HighestDefeatedTier < gone.Tier || gone.Stolen <= 0) return;
 
-        var payout = Math.Floor(gone.Stolen * (context.IsChimps ? 1 : PayoutFactor));
-        sim.AddCash(payout, Simulation.CashType.Normal, CashIndex, Simulation.CashSource.Normal, null, false);
+        var payout = context.GiveCash(gone.Stolen * (context.IsChimps ? 1 : PayoutFactor));
         LastPayout = payout;
         Tell(CashTaken, -payout);
         ModHelper.Msg<ModMain>($"{gone.BossId} beaten: paid back ${payout} of ${gone.Stolen} stolen");
     }
 
-    private static double Cash(Simulation sim)
+    /// <summary>Takes a share of the player's cash into the Vault</summary>
+    /// <returns>How much it was</returns>
+    private static double Steal(BossContext context, Vault current, double share)
     {
-        try
-        {
-            return sim.GetCash(CashIndex);
-        }
-        catch (Exception)
-        {
-            return 0;
-        }
-    }
-
-    private static void Steal(Simulation sim, Bloon boss, Vault current, double amount, double maxShield)
-    {
-        amount = Math.Floor(Math.Min(amount, Cash(sim)));
-        if (amount <= 0) return;
-        sim.RemoveCash(amount, Simulation.CashType.Normal, CashIndex, Simulation.CashSource.Normal);
-        current.Stolen += amount;
-        TotalStolen += amount;
-        if (maxShield > 0) AddShield(boss, current, amount, maxShield);
-        Tell(CashTaken, amount);
+        var taken = context.TakeCash(context.Cash * share);
+        if (taken <= 0) return 0;
+        current.Stolen += taken;
+        TotalStolen += taken;
+        Tell(CashTaken, taken);
+        return taken;
     }
 
     /// <summary>
@@ -458,74 +398,44 @@ public static class GildebloonBrain
     /// <summary>A Tax Collector leaked: it takes a share of the cash, into the Vault if Gildebloon is still alive</summary>
     public static void CollectorLeaked(OwnedBloonContext context)
     {
-        if (context.Sim is not { } sim) return;
-
         var share = Gildebloon.CollectorKind(context.Bloon.bloonModel.id)?.Share ?? CollectorShare;
-        var amount = Math.Floor(Cash(sim) * share);
+        var amount = context.TakeCash(context.Cash * share);
         if (amount <= 0) return;
 
-        sim.RemoveCash(amount, Simulation.CashType.Normal, CashIndex, Simulation.CashSource.Normal);
         TotalStolen += amount;
         Tell(CashTaken, amount);
         if (vault != null && context.CurrentBoss != null) vault.Stolen += amount;
         ModHelper.Msg<ModMain>($"A Tax Collector leaked and took ${amount}");
     }
 
-    /// <summary>What is left of the Vault, the boss's armour</summary>
-    internal static float Armour(Bloon boss) => boss.HasArmour ? boss.CurrentArmourAmount : 0;
-
     /// <summary>The most shield the Vault can hold on a boss: <see cref="ShieldCapShare"/> of its health</summary>
     public static int ShieldCap(Bloon boss) => (int) Math.Ceiling(boss.bloonModel.maxHealth * ShieldCapShare);
 
-    private static void AddShield(Bloon boss, Vault current, double cash, double maxShare)
+    /// <summary>
+    /// Makes a shield of the cash it seized at a skull, and slows it down while the shield is up. What is left of the last one is
+    /// part of it, and all of it lasts from now.
+    /// </summary>
+    private static void PutShield(BossContext context, Bloon boss, Vault current, double cash)
     {
-        var amount = Math.Round(cash * ShieldPerCashFor(current.Elite, current.Tier));
-        if (amount <= 0) return;
+        // A dollar gives the same share of its health at every Boss Health setting
+        var amount = Math.Round(cash * ShieldPerCashFor(context.Elite, current.Tier) * context.BossHealthSetting);
+        var added = Math.Min(amount, Math.Ceiling(context.MaxHealth * (context.Elite ? EliteSkullShield : SkullShield)));
+        var before = context.Shield;
+        var shield = (float) Math.Min(before + added, Math.Max(before, ShieldCap(boss)));
+        if (shield <= 0) return;
 
-        var before = Armour(boss);
-        var layer = VaultLayer(boss);
-        // One that came back with a retry or a continued game is put on anew, to see what the game makes of it
-        if (layer != null && current.ShieldScale <= 0)
-        {
-            for (var i = boss.armour.Count; i > 0; i--)
-            {
-                var first = boss.armour.Dequeue();
-                if (first.id != VaultArmour) boss.armour.Enqueue(first);
-            }
-            layer = null;
-        }
-
-        if (layer == null)
-        {
-            // Only to have the layer and its scale: small enough for any setting, and it gets its real amount below
-            const int probe = 1000;
-            boss.AddArmourLayer(new BloonArmour {id = VaultArmour, amount = probe, original = probe});
-            layer = VaultLayer(boss);
-            if (layer == null) return;
-            current.ShieldScale = layer.amount / (double) probe;
-        }
-
-        // The caps are shares of the health it has, so they come after the game's scaling: before it, a boss with twice the
-        // health had a shield of twice the share, and one with half the health half of it (2026-12-26)
-        var added = Math.Min(Math.Round(amount * current.ShieldScale), Math.Ceiling(boss.bloonModel.maxHealth * maxShare));
-        layer.amount = (int) Math.Min(before + added, Math.Max(before, ShieldCap(boss)));
-        layer.original = Math.Max((int) before, layer.amount);
-        current.Armour = Armour(boss);
-    }
-
-    private static BloonArmour? VaultLayer(Bloon boss)
-    {
-        if (boss.armour == null) return null;
-        foreach (var layer in boss.armour)
-        {
-            if (layer.id == VaultArmour) return layer;
-        }
-        return null;
+        // counted from when it can be hurt again, after the skull's moment of invulnerability
+        var seconds = Gildebloon.SkullSeconds + (context.Elite ? EliteShieldSeconds : ShieldSeconds);
+        // Put on anew rather than added to, so the time and the bar start over also when a skull gives no more shield
+        context.RemoveShield();
+        context.AddShield(shield, seconds);
+        context.SetSpeed(ShieldedSpeed, seconds);
+        SeeShield(context, current);
     }
 
     /// <summary>Seizes the towers near the boss</summary>
     /// <returns>How many towers it froze, and how many Banana Farms it locked</returns>
-    private static (int Frozen, int Farms) Repossess(BossTickContext context, Bloon boss, float radius)
+    private static (int Frozen, int Farms) Seize(BossContext context, Bloon boss, float radius)
     {
         var farms = 0;
         var others = 0;
@@ -551,7 +461,7 @@ public static class GildebloonBrain
     /// Keeps the seized towers from attacking, and the Banana Farms from being sold, for <see cref="HoldFrames"/> more, and
     /// drops the ones whose time is up. Called every frame while Gildebloon is alive.
     /// </summary>
-    private static void Hold(BossTickContext context)
+    private static void Hold(BossContext context)
     {
         for (var i = Seized.Count - 1; i >= 0; i--)
         {

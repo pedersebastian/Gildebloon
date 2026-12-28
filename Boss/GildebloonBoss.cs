@@ -19,8 +19,8 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override int ApiVersion => CbcApi.Version;
 
-    /// <summary>The first CBC release with the boss API, as in thunderstore.toml</summary>
-    public override string MinCbcVersion => "2.18.0";
+    /// <summary>The first CBC release with the shield, the dash and the rest that the brain uses, as in thunderstore.toml</summary>
+    public override string MinCbcVersion => "2.19.0";
 
     public override IReadOnlyList<int> TierHealth => Gildebloon.Health;
 
@@ -110,6 +110,9 @@ public sealed class GildebloonBoss : ModCustomBoss
     {
         GildebloonBrain.Reset();
         GildebloonBrain.Resume(context.ResumedState);
+        GildebloonBrain.Plan(context.Abilities);
+        // GildebloonHud has one of its own
+        context.ShieldBar.Visible = false;
         GildebloonLook.ClearAll();
     }
 
@@ -118,8 +121,6 @@ public sealed class GildebloonBoss : ModCustomBoss
     public override void OnMatchEnd(BossMatchContext context) => GildebloonBrain.Reset();
 
     public override void OnTick(BossTickContext context) => GildebloonBrain.Tick(context);
-
-    public override void OnSkull(BossSkullContext context) => GildebloonBrain.SkullReached();
 
     // The Tax Collectors: no boss skin, and a leak takes cash instead of lives
     public override IReadOnlyCollection<string> OwnedBloonIds => Gildebloon.CollectorKinds.Select(kind => kind.Id).ToArray();

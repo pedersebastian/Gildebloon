@@ -39,17 +39,17 @@ public class GildebloonEveryTierTest : GildebloonTest
                 var before = GildebloonBrain.TotalStolen;
                 yield return WaitForEachFrame(() => GildebloonBrain.TotalStolen > before, $"{id}'s Toll", 15);
                 AssertEquals(GildebloonBrain.TotalStolen - before, Math.Floor(100_000 * (elite ? GildebloonBrain.EliteTollShare : GildebloonBrain.TollShare)), $"{id}'s Toll");
-                AssertEquals(GildebloonBrain.Armour(boss), 0f, $"{id}'s shield after a Toll");
+                AssertEquals(Armour(boss), 0f, $"{id}'s shield after a Toll");
 
                 var (cash, stolen, frames) = (bridge.GetCash(-1), GildebloonBrain.TotalStolen, bridge.Simulation.time.elapsed);
                 var skull = (elite ? Gildebloon.EliteSkulls : Gildebloon.Skulls)[0];
                 Hurt(boss, boss.bloonModel.maxHealth * (1 - skull + 0.01f));
-                yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) > 0, $"{id}'s shield", 5);
+                yield return WaitForEachFrame(() => Armour(boss) > 0, $"{id}'s shield", 5);
                 var seized = GildebloonBrain.TotalStolen - stolen;
                 AssertEquals(seized, Math.Floor(cash * (elite ? GildebloonBrain.EliteSkullShare : GildebloonBrain.SkullShare)), $"What {id} takes at a skull");
                 var most = Math.Ceiling(boss.bloonModel.maxHealth * (elite ? GildebloonBrain.EliteSkullShield : GildebloonBrain.SkullShield));
                 var shield = Math.Min(Math.Round(seized * GildebloonBrain.ShieldPerCashFor(elite, tier)), most);
-                Assert(Math.Abs(GildebloonBrain.Armour(boss) - shield) < 2, $"{id}'s shield is {shield}: {GildebloonBrain.Armour(boss)}");
+                Assert(Math.Abs(Armour(boss) - shield) < 2, $"{id}'s shield is {shield}: {Armour(boss)}");
 
                 var (kind, count) = (Gildebloon.CollectorFor(elite, tier), Gildebloon.Collectors[tier - 1]);
                 var seen = new HashSet<IntPtr>();
@@ -99,7 +99,7 @@ public class GildebloonMapsTest : GildebloonTest
             sim.map.spawner.bossBloonManager.SpawnBoss(1, false);
             yield return WaitFor(() => GildebloonBrain.Active && GildebloonLook.Look != null, $"Gildebloon and its look on {map}", 15);
             var boss = CurrentBoss;
-            var exit = GildebloonBrain.ExitOf(boss);
+            var exit = ExitOf(boss);
             var pile = GildebloonMapLook.Pile != null;
             // the last path of the track, or one that goes on in another
             var last = boss.path.leakDist >= 0;

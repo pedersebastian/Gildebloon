@@ -230,7 +230,7 @@ public class GildebloonShieldLookTest : GildebloonTest
         yield return Screenshot("gildebloon-shell");
         var frames = 0;
         var least = 2f;
-        while (GildebloonBrain.Armour(boss) > 0)
+        while (Armour(boss) > 0)
         {
             least = Math.Min(least, GildebloonLook.ShellScale);
             frames++;

@@ -9,8 +9,8 @@ websiteUrl = "https://github.com/pedersebastian/Gildebloon" # Optional project U
 [package.dependencies]
 LavaGang-MelonLoader = "0.7.3"
 doombubbles-Btd6ModHelper = "3.6.9"
-# The first Custom Boss Challenge release that has the boss API, as MinCbcVersion in Boss/GildebloonBoss.cs
-pedersebastian-CustomBossChallenge = "2.18.0"
+# The first Custom Boss Challenge release that has what the mod uses of the boss API, as MinCbcVersion in Boss/GildebloonBoss.cs
+pedersebastian-CustomBossChallenge = "2.19.0"
 
 [build]
 icon = "./Icon.png"

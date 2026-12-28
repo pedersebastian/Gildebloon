@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Vault is under the left end of the boss's health bar, and stays there while a tower is selected.
 - Amounts taken at about the same time no longer lie on top of each other at your cash: the newest is at the top and the
   others move down. The Vault shows them as one sum.
+- Needs Custom Boss Challenge 2.19.0 or newer, which now does the shield, the dash, the slower speed and the cash (#67).
+- The shield is gone after Retry Last Round and in a continued game, as frozen towers are. The Vault is still kept.
+- Gildebloon takes no Toll in the moment it lies beaten, before the Payout.
 - The README says how to install the mod, and no longer that it isn't released.
 - Gildebloon takes less time a frame late in a game, with many projectiles out (#44).
 - Skittish no longer sends Gildebloon out of the exit: near it the dash is shorter or doesn't come (#46).
@@ -43,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   where it never dashed before. Checked on every map.
 - The shield from a skull is at most 10 % of Gildebloon's health (Elite 15 %) whatever the challenge sets the bosses' health
   to. Before, a boss with twice the health had a shield of up to 20 %, and one with five times the health 50 %. It also
-  holds for a match continued with the shield up, and with any amount of cash.
+  holds with any amount of cash.
 - On 16:10 screens the Vault no longer covers the settings button and the end of the health bar, and what went into it no
   longer goes under the shop.
 - In Arabic the Repossession banner is the right way up. Before, its lines came in reverse order with `<size=60%>` among

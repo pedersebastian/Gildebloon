@@ -33,7 +33,8 @@ public class GildebloonMixedTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Tiers = 3, SpawnRounds = "40,42,44", TierBosses = "Lych,GildebloonElite,Bloonarius"};
+        // Room between the rounds: a tier that is still alive when the next one is due ends the match
+        var options = new BossOptions {Tiers = 3, SpawnRounds = "40,42,47", TierBosses = "Lych,GildebloonElite,Bloonarius"};
         Assert(options.UsesModBoss, "The setup has Gildebloon");
         yield return LoadIntoGame(BossGameLauncher.BuildInGameData(WeakBossDcm(), options));
         // Gildebloon is one tier of three: the match's towers get its changes all the same (#11)
@@ -122,8 +123,8 @@ public class GildebloonNoStallTest : GildebloonTest
         // Three Tolls of 2 % of a million go by, and still every hit takes health
         var start = boss.health;
         yield return WaitFor(() => GildebloonBrain.TotalStolen >= 3 * 1_000_000 * GildebloonBrain.TollShare * 0.85, "Three Tolls", 60);
-        Log($"health {start} -> {boss.health}, shield {GildebloonBrain.Armour(boss)}, stolen {GildebloonBrain.TotalStolen}");
-        AssertEquals(GildebloonBrain.Armour(boss), 0f, "Tolls give no shield, however rich the player");
+        Log($"health {start} -> {boss.health}, shield {Armour(boss)}, stolen {GildebloonBrain.TotalStolen}");
+        AssertEquals(Armour(boss), 0f, "Tolls give no shield, however rich the player");
         Assert(boss.health < start, $"A Dart Monkey hurts it while the player is rich: {start} -> {boss.health}");
         yield return ToMainMenu();
     }
@@ -249,8 +250,8 @@ public class GildebloonSavedStateTest : GildebloonTest
 }
 
 /// <summary>
-/// A round continued while the shield was up (#4): the boss comes back with its shield, which the brain takes over with the
-/// saved Vault, and it runs out as a new one does. The brain is made to forget the match and read its state, as a continued game does.
+/// The brain is made to forget the match and read its state while the shield is up (#4), as a continued game does: it has the
+/// saved Vault again, and CBC keeps the shield and the seconds it had left.
 /// </summary>
 [FullSuiteOnly("waits out a shield that was brought back")]
 public class GildebloonShieldResumedTest : GildebloonTest
@@ -261,22 +262,54 @@ public class GildebloonShieldResumedTest : GildebloonTest
         var bridge = InGame.instance.bridge;
         var boss = CurrentBoss;
         boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
-        yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) > 0, "The skull's shield", 10);
+        yield return WaitForEachFrame(() => Armour(boss) > 0, "The skull's shield", 10);
         yield return new WaitForSecondsRealtime(0.5f);
-        var (shield, vault, total, state) = (GildebloonBrain.Armour(boss), GildebloonBrain.Stolen, GildebloonBrain.TotalStolen, GildebloonBrain.Save());
+        var (shield, vault, total, state) = (Armour(boss), GildebloonBrain.Stolen, GildebloonBrain.TotalStolen, GildebloonBrain.Save());
+        var left = GildebloonBrain.ShieldSecondsLeft;
 
         GildebloonBrain.Reset();
         GildebloonBrain.Resume(state);
         yield return WaitForEachFrame(() => GildebloonBrain.Active, "Gildebloon taken over", 5);
-        Log($"shield {GildebloonBrain.Armour(boss)}, {GildebloonBrain.ShieldSecondsLeft:0.0} s, vault {GildebloonBrain.Stolen}");
-        AssertEquals((GildebloonBrain.Armour(boss), GildebloonBrain.Stolen, GildebloonBrain.TotalStolen), (shield, vault, total), "Shield, Vault and all it stole");
-        Assert(GildebloonBrain.ShieldLeft > 0.99f && GildebloonBrain.ShieldSecondsLeft > GildebloonBrain.ShieldSeconds - 1, "The bar shows the shield");
+        Log($"shield {Armour(boss)}, {GildebloonBrain.ShieldSecondsLeft:0.0} s, vault {GildebloonBrain.Stolen}");
+        AssertEquals((Armour(boss), GildebloonBrain.Stolen, GildebloonBrain.TotalStolen), (shield, vault, total), "Shield, Vault and all it stole");
+        Assert(GildebloonBrain.ShieldLeft > 0.99f && GildebloonBrain.ShieldSecondsLeft <= left && GildebloonBrain.ShieldSecondsLeft > left - 1, $"The bar shows the shield, with the {left:0.0} s it had");
+        left = GildebloonBrain.ShieldSecondsLeft;
 
         var start = bridge.Simulation.time.elapsed;
         bridge.SetFastForward(true);
-        yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) <= 0, "The shield running out", 20);
+        yield return WaitForEachFrame(() => Armour(boss) <= 0, "The shield running out", 20);
         var lasted = (bridge.Simulation.time.elapsed - start) / (float) BossTimer.FramesPerSecond;
-        Assert(Math.Abs(lasted - GildebloonBrain.ShieldSeconds) < 1, $"It lasted {GildebloonBrain.ShieldSeconds} s: {lasted:0.0}");
+        Assert(Math.Abs(lasted - left) < 1, $"It lasted the {left:0.0} s it had left: {lasted:0.0}");
+        yield return ToMainMenu();
+    }
+}
+
+/// <summary>
+/// A game saved before CBC 2.19.0 comes back with a shield in Gildebloon's own armour layer, which nothing would take away: it is
+/// gone as soon as Gildebloon is seen, other armour stays, and the next skull gives a shield as always (#67)
+/// </summary>
+public class GildebloonOldShieldTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        yield return SpawnGildebloon(50_000);
+        var boss = CurrentBoss;
+        foreach (var id in new[] {"GildeVault", "SomeoneElses"})
+        {
+            boss.AddArmourLayer(new Il2CppAssets.Scripts.Simulation.Bloons.BloonArmour {id = id, amount = 700, original = 700});
+        }
+        GildebloonBrain.Reset();
+        GildebloonBrain.Resume("1|1|300|500");
+        yield return WaitForEachFrame(() => GildebloonBrain.Active, "Gildebloon taken over", 5);
+        var layers = new System.Collections.Generic.List<string>();
+        foreach (var layer in boss.armour) layers.Add(layer.id);
+        AssertEquals(string.Join(",", layers), "SomeoneElses", "The armour of a game saved before the update");
+        Assert(GildebloonBrain.Stolen >= 300, "The Vault that was saved with it");
+
+        boss.armour.Clear();
+        boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
+        yield return WaitForEachFrame(() => GildebloonBrain.ShieldLeft > 0, "The skull's shield", 10);
+        Assert(GildebloonBrain.ShieldSecondsLeft < 20, $"It has a time: {GildebloonBrain.ShieldSecondsLeft:0.0} s");
         yield return ToMainMenu();
     }
 }

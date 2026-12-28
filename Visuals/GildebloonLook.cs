@@ -514,7 +514,7 @@ public static class GildebloonLook
             HideBody(look, graphic);
             look.Skulls = SkullsPassed(look.Bloon);
             look.Dashes = GildebloonBrain.Dashes;
-            look.Armoured = GildebloonBrain.Armour(look.Bloon) > 0;
+            look.Armoured = GildebloonBrain.Shielded;
             if (look.Armoured) body.Player.HoldShell();
             look.Hits.Start(HealthShare(look.Bloon));
             look.NextIdle = Time.time + 8;
@@ -984,7 +984,7 @@ public static class GildebloonLook
             player.Play("Skittish");
         }
 
-        var armoured = GildebloonBrain.Armour(boss) > 0;
+        var armoured = GildebloonBrain.Shielded;
         if (armoured != look.Armoured)
         {
             if (armoured) player.RaiseShell();

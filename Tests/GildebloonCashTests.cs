@@ -71,7 +71,7 @@ public class GildebloonInterestTest : GildebloonTest
             var stolen = GildebloonBrain.TotalStolen;
             Log($"interest {interest}, vault {GildebloonBrain.Stolen}, stolen from the cash {stolen}");
             Assert(GildebloonBrain.Stolen >= stolen + interest - 1, "The Vault holds what it stole and its Interest");
-            AssertEquals(GildebloonBrain.Armour(manager.CurrentBoss!), 0f, "Interest gives no shield");
+            AssertEquals(Armour(manager.CurrentBoss!), 0f, "Interest gives no shield");
 
             // At normal speed Interest is a second apart, longer than the light
             bridge.SetFastForward(false);
@@ -173,7 +173,7 @@ public class GildebloonEliteTheftTest : GildebloonTest
             cash = bridge.GetCash(-1);
             boss.SetHealth((int) (boss.bloonModel.maxHealth * (Gildebloon.EliteSkulls[0] - 0.01f)));
             yield return WaitForEachFrame(() => repossession != null, "A Repossession", 5);
-            var shield = GildebloonBrain.Armour(boss);
+            var shield = Armour(boss);
             var most = Math.Ceiling(boss.bloonModel.maxHealth * GildebloonBrain.EliteSkullShield);
             var expected = Math.Min(Math.Round(repossession!.Cash * GildebloonBrain.ShieldPerCashFor(true, 1)), most);
             Log($"skull: ${repossession.Cash} of ${cash}, shield {shield} (at most {most}), {GildebloonBrain.ShieldSecondsLeft:0.0} s");
@@ -210,7 +210,7 @@ public class GildebloonBrokePlayerTest : GildebloonTest
         var repossessions = GildebloonHud.Repossessions;
         boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
         yield return WaitFor(() => GildebloonHud.Repossessions > repossessions, "The Repossession all the same", 5);
-        AssertEquals((GildebloonBrain.Armour(boss), GildebloonBrain.TotalStolen), (0f, 0.0), "Shield and theft at a skull with no cash");
+        AssertEquals((Armour(boss), GildebloonBrain.TotalStolen), (0f, 0.0), "Shield and theft at a skull with no cash");
         yield return Leak();
         AssertEquals(GildebloonBrain.TotalStolen, 0.0, "Taken by a Tax Collector from no cash");
         AssertEquals(HookErrors(BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>(), "OnTick"), 0, "Failures in its tick");

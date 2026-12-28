@@ -112,6 +112,17 @@ public abstract class GildebloonTest : BossModTest
     protected static Il2CppAssets.Scripts.Simulation.Bloons.Bloon CurrentBoss =>
         InGame.instance.bridge.Simulation.map.spawner.bossBloonManager.CurrentBoss!;
 
+    /// <summary>The shield on the boss as the game has it, whoever put it there</summary>
+    protected static float Armour(Il2CppAssets.Scripts.Simulation.Bloons.Bloon boss) => boss.HasArmour ? boss.CurrentArmourAmount : 0;
+
+    /// <summary>
+    /// How far along its path a boss leaks: its radius past the path's <c>leakDist</c>, but never past the path's end (Enchanted
+    /// Glade and Spa Pits). On Workshop, whose track is several paths after each other, only the last has one, and the others
+    /// have -1: there it goes on to the next at the end. Checked on all 89 maps of 58.2 (2026-12-26, <c>GildebloonMapsTest</c>).
+    /// </summary>
+    protected static float ExitOf(Il2CppAssets.Scripts.Simulation.Bloons.Bloon boss) =>
+        boss.path.leakDist < 0 ? boss.path.Length : Math.Min(boss.path.leakDist + boss.bloonModel.radius, boss.path.Length);
+
     /// <summary>Hurts the boss as a tower does, which the game's skull trigger and the shield hear, unlike SetHealth</summary>
     protected static void Hurt(Il2CppAssets.Scripts.Simulation.Bloons.Bloon boss, float damage) =>
         boss.Damage(damage, null, false, false, false, null, Il2Cpp.BloonProperties.None, Il2Cpp.BloonProperties.None,
