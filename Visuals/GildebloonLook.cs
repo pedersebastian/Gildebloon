@@ -374,8 +374,8 @@ public static class GildebloonLook
 
     /// <summary>
     /// Puts the look on a boss as soon as the game has its display, before CBC's update in the same frame. CBC gives tiers
-    /// 6 to 10 their glow and size once, on the parts the display has then: a look that came after it stayed plain and
-    /// small for the whole fight.
+    /// 6 to 10 their glow once, on the parts the display has then, and makes the display bigger, which the game soon undoes. A look
+    /// that came after it stayed plain, and too small, for the whole fight.
     /// </summary>
     public static void PutOnBoss()
     {
