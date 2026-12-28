@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Custom Boss Challenge shows the Vault, the shield's bar and a seized tower's time left (#68). The Vault is under the boss's
   health bar and stays there while a tower is selected. What went into it last shows beside the amount.
+- The glow and the stars of tiers 6 to 10 go from gold to platinum (#69).
 - Amounts taken at about the same time no longer lie on top of each other at your cash: the newest is at the top and the
   others move down. The Vault shows them as one sum.
 - Needs Custom Boss Challenge 2.19.0 or newer, which now does the shield, the dash, the slower speed and the cash (#67).
@@ -25,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gildebloon takes less time a frame late in a game, with many projectiles out (#44).
 - Skittish no longer sends Gildebloon out of the exit: near it the dash is shorter or doesn't come (#46).
 - The mod is marked as made for BTD6 58.2, the version it is tested in (#48).
+- For developers: Gildebloon's models are made with Custom Boss Challenge's `BossModels` (#69).
 - For developers: the in-game tests are in a file for each area instead of one, and there are new ones for Skittish's rest
   between dashes, a shield that is broken or brought back, a Repossession's reach, Elite's thefts, a player with no cash
   and the saved state. A unit test checks that every language has every text.

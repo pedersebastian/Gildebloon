@@ -20,13 +20,13 @@ Issue numbers from its time as a part of CBC (#25, #235, #291, #363 to #388) are
 
 ## Its models
 
-`Gildebloon1` to `5` and `GildebloonElite1` to `5` are made from Bloonarius's models with Bloonarius's spew, spawns and bleed
-taken out. The four Tax Collectors are gold copies of a MOAB, BFB, ZOMG and fortified ZOMG. CBC makes tiers 6 to 10 from
+`Gildebloon1` to `5` and `GildebloonElite1` to `5` are made from Bloonarius's models with CBC's `BossModels`, which takes
+Bloonarius's spew, spawns and bleed out and gives it a ZOMG's sounds. The four Tax Collectors are gold copies of a MOAB, BFB, ZOMG and fortified ZOMG. CBC makes tiers 6 to 10 from
 tier 5. They are added to the game's model at the main menu and to each custom match's model, with Gildebloon in the match or
 not. The towers change only in the model of a match that has Gildebloon in it (#11).
 
-The skull is the game's own trigger: 3 s in which it can't be hurt, with Blastapopoulos's actions for it, and the Tax
-Collectors. It has `preventFallthrough` like the game's bosses, so no single hit takes it past a skull.
+The skull is the game's own trigger (`BossModels.SetSkulls`): 3 s in which it can't be hurt, and the Tax Collectors, whose
+action Gildebloon adds to it. As with the game's bosses, no single hit takes it past a skull.
 
 Some things the game has for this do nothing on a boss, so they are the mod's own: `DamageTakenTriggerModel` and
 `DashForwardsActionModel` (for Skittish) and `IncreaseDamageFromTypeModel` (for Tarnish).
@@ -61,8 +61,6 @@ What it does and when is said to CBC once a match (`GildebloonBrain.Plan`), and 
 - **Guarding its gold:** the upgrades that can make cash get the same with x0.5. They are found by what their models have
   (`Gildebloon.CashBehaviours`), so a new one counts by itself. So do the towers in a Monkey Town's reach: the town gets a
   `DamageModifierSupportModel`, unique, so two towns don't halve it twice.
-- The game skips a projectile's modifiers while its `hasDamageModifiers` is false, and CBC 2.18.0's
-  `AddDamageModifierForTag` leaves it as it was, so `Gildebloon.ChangeMatch` sets it (#61).
 
 ## On the screen
 

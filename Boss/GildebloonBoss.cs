@@ -57,36 +57,14 @@ public sealed class GildebloonBoss : ModCustomBoss
         return GildebloonHud.Busy || GildebloonLook.Busy || GildebloonSeizeLook.Busy || GildebloonMapLook.Busy;
     }
 
-    private static readonly HashSet<string> Failed = new();
-
-    // One part's failure doesn't stop the others, and is logged once (#112)
-    private static void Guard(string part, System.Action update)
-    {
-        try
-        {
-            update();
-        }
-        catch (System.Exception e)
-        {
-            if (Failed.Add(part)) ModHelper.Warning<ModMain>($"Gildebloon's {part} update failed: {e}");
-        }
-    }
-
     /// <summary>A bundle, mesh or texture loaded during a match crashes the game: the main menu is when it works</summary>
     public override void OnMainMenu() => GildebloonLook.Load();
 
-    /// <summary>The file with its own rounds, Gold Rush, built into this mod</summary>
-    public const string RoundsResource = "Gildebloon.gildebloon.json";
+    /// <summary>Its own rounds, Gold Rush, built into this mod</summary>
+    public override string? RoundSetJson => EmbeddedText("gildebloon.json");
 
-    public override string? RoundSetJson => ReadRounds();
-
-    private static string? ReadRounds()
-    {
-        using var stream = typeof(GildebloonBoss).Assembly.GetManifestResourceStream(RoundsResource);
-        if (stream == null) return null;
-        using var reader = new System.IO.StreamReader(stream);
-        return reader.ReadToEnd();
-    }
+    /// <summary>Tiers 6 to 10 go from gold to platinum</summary>
+    public override IReadOnlyList<string> ExtraTierColours => ["#FF9A1F", "#FFC93C", "#FFF0A8", "#DCE6F0", "#8FD3FF"];
 
     // It takes cash, freezes towers and locks farms: as hard as Lych, whose abilities take buffs away. Each skull is a
     // Repossession, a bigger share of the cash each time.
