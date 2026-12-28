@@ -15,4 +15,10 @@ namespace GildebloonMod;
 /// <summary>
 /// The mod. The boss itself is <see cref="GildebloonBoss"/>, which Custom Boss Challenge finds and runs.
 /// </summary>
-public class ModMain : BloonsTD6Mod;
+public class ModMain : BloonsTD6Mod
+{
+    /// <summary>Before CBC's own update, which every mod gets at 0</summary>
+    private const int BeforeCbc = -100;
+
+    public override void OnApplicationStart() => MelonEvents.OnUpdate.Subscribe(GildebloonLook.PutOnBoss, BeforeCbc);
+}

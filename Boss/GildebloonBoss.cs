@@ -63,8 +63,8 @@ public sealed class GildebloonBoss : ModCustomBoss
     /// <summary>Its own rounds, Gold Rush, built into this mod</summary>
     public override string? RoundSetJson => EmbeddedText("gildebloon.json");
 
-    /// <summary>Tiers 6 to 10 go from gold to platinum</summary>
-    public override IReadOnlyList<string> ExtraTierColours => ["#FF9A1F", "#FFC93C", "#FFF0A8", "#DCE6F0", "#8FD3FF"];
+    /// <summary>Tiers 6 to 10 go from gold to platinum. Dark, as CBC adds the glow to the body's own gold: bright ones burn out to white</summary>
+    public override IReadOnlyList<string> ExtraTierColours => ["#8F4A00", "#6E4A06", "#4F4426", "#33425A", "#17386B"];
 
     // It takes cash, freezes towers and locks farms: as hard as Lych, whose abilities take buffs away. Each skull is a
     // Repossession, a bigger share of the cash each time.

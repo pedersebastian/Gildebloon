@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Tiers 6 to 10 always have their glow and size. Now and then Gildebloon stayed plain and small for the whole fight.
 - Skittish no longer sends Gildebloon out of the exit on Enchanted Glade and Spa Pits, and works on the whole of Workshop,
   where it never dashed before. Checked on every map.
 - The shield from a skull is at most 10 % of Gildebloon's health (Elite 15 %) whatever the challenge sets the bosses' health

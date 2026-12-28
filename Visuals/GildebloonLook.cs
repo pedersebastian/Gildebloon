@@ -370,6 +370,32 @@ public static class GildebloonLook
         UpdateBursts();
     }
 
+    private static bool putOnFailed;
+
+    /// <summary>
+    /// Puts the look on a boss as soon as the game has its display, before CBC's update in the same frame. CBC gives tiers
+    /// 6 to 10 their glow and size once, on the parts the display has then: a look that came after it stayed plain and
+    /// small for the whole fight.
+    /// </summary>
+    public static void PutOnBoss()
+    {
+        if (putOnFailed) return;
+        try
+        {
+            var boss = InGame.instance?.bridge?.Simulation?.map?.spawner?.bossBloonManager?.CurrentBoss;
+            if (boss == null || boss.IsDestroyed || boss.health <= 0 || !Gildebloon.IsGildebloon(boss.bloonModel?.id)) return;
+            var graphic = boss.GetUnityDisplayNode();
+            if (graphic == null || Looks.TryGetValue(boss.Pointer, out var look) && look.Graphic == graphic.Pointer) return;
+            Track(boss, false, new HashSet<IntPtr>());
+        }
+        catch (Exception e)
+        {
+            // Update still puts it on, only later in the frame
+            putOnFailed = true;
+            ModHelper.Warning<ModMain>($"Gildebloon's look comes after CBC's: {e.Message}");
+        }
+    }
+
     /// <summary>How often the bloons are looked through for new Tax Collectors, in real time</summary>
     private const float CollectorLookSeconds = 0.05f;
 

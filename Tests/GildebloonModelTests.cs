@@ -116,6 +116,7 @@ public class GildebloonExtraTierTest : GildebloonTest
                 AssertEquals(GildebloonLook.Problem, null, "The look loads");
                 Assert(!GildebloonLook.Tinted, $"{id} has its own model");
                 yield return WaitFor(() => GildebloonBrain.Stolen > 0, $"{id}'s Toll", 15);
+                Assert(GildebloonLook.Look!.GetComponentsInChildren<MeshRenderer>().Any(part => part.sharedMaterials.Length > 1), $"{id} glows");
                 yield return Screenshot($"gildebloon-tier{tier}{(elite ? "-elite" : "")}");
 
                 var repossessions = GildebloonHud.Repossessions;
