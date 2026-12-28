@@ -42,7 +42,7 @@ public class GildebloonBrainTest : GildebloonTest
         AssertEquals(Armour(boss), 0f, "A Toll gives no shield");
         AssertEquals(InGame.instance.bridge.Simulation.cashSpent.Value, 0.0, "Stealing isn't cash spent");
         yield return new WaitForSecondsRealtime(0.5f);
-        AssertNotNull(GildebloonHud.Panel, "The Vault is shown");
+        AssertNotNull(Vault, "The Vault is shown");
 
         // Repossession: a Banana Farm next to it is seized at its first skull
         var position = boss.Position;
@@ -76,11 +76,11 @@ public class GildebloonBrainTest : GildebloonTest
         var speed = (boss.DistanceTraveled - from) / Math.Max(1, bridge.Simulation.time.elapsed - startedAt);
         Log($"shielded speed {speed:0.000} per frame, its own {boss.bloonModel.speedFrames:0.000}");
         Assert(speed < boss.bloonModel.speedFrames * 0.75f, $"It is slowed while shielded: {speed} per frame");
-        Assert(GildebloonHud.ShieldShown > 0.5f, $"The shield bar shows it: {GildebloonHud.ShieldShown}");
+        Assert((ShieldOnScreen ?? 0) > 0.5f, $"The shield bar shows it: {(ShieldOnScreen ?? 0)}");
         // Under the skulls, like the game's bar for Diamondback's tail (#27)
         var panelUi = AssertNotNull(UnityEngine.Object.FindObjectOfType<Il2CppAssets.Scripts.Unity.UI_New.InGame.Races.BossUI>(), "No boss panel")!;
         var hpBar = panelUi.hpBarImg.transform.parent.GetComponent<RectTransform>();
-        var shieldBar = AssertNotNull(GildebloonHud.ShieldBar, "The shield bar is up")!;
+        var shieldBar = AssertNotNull(ShieldBarOnScreen, "The shield bar is up")!.GetComponent<RectTransform>();
         var hpCorners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
         var barCorners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
         hpBar.GetWorldCorners(hpCorners);
@@ -119,15 +119,16 @@ public class GildebloonBrainTest : GildebloonTest
         var farmView = InGame.instance.bridge.GetAllTowers().ToList().First(tower => tower.tower.Pointer == farm.Pointer);
         menu.SelectTower(farmView);
         yield return new WaitForSecondsRealtime(1);
-        var line = AssertNotNull(GildebloonHud.SeizedLine, "The selected farm's time left shows")!;
+        var line = AssertNotNull(SeizedLine, "The selected farm's time left shows")!;
         Assert(Enumerable.Range(1, GildebloonBrain.SeizeSeconds).Any(seconds => line.ShowsExactly(GildebloonTexts.GildebloonSeizedFor.Shown(seconds))),
             $"Seized line: {line.Shown()}");
         yield return Screenshot("gildebloon-tower-menu");
-        Assert(GildebloonHud.Panel!.gameObject.activeSelf, "The Vault stays beside the tower menu");
-        var panel = AssertNotNull(GildebloonHud.Panel, "The Vault")!.transform;
+        Assert(Vault!.gameObject.activeSelf, "The Vault stays beside the tower menu");
+        var panel = AssertNotNull(Vault, "The Vault")!.transform;
         var bossUi = UnityEngine.Object.FindObjectOfType<Il2CppAssets.Scripts.Unity.UI_New.InGame.Races.BossUI>()!.transform;
         while (bossUi.parent != null && bossUi.parent != panel.parent) bossUi = bossUi.parent;
-        AssertEquals(panel.GetSiblingIndex(), bossUi.GetSiblingIndex() + 1, "The Vault comes right after the boss panel");
+        // the banner and CBC's line about the tower are put there too
+        Assert(panel.GetSiblingIndex() - bossUi.GetSiblingIndex() is > 0 and <= 3, $"The Vault comes right after the boss panel: {panel.GetSiblingIndex()}, {bossUi.GetSiblingIndex()}");
         menu.DeselectTower();
 
         // Payout: beaten, it pays back what it stole, with interest

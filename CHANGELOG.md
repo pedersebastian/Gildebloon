@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The Vault is under the left end of the boss's health bar, and stays there while a tower is selected.
+- Custom Boss Challenge shows the Vault, the shield's bar and a seized tower's time left (#68). The Vault is under the boss's
+  health bar and stays there while a tower is selected. What went into it last shows beside the amount.
 - Amounts taken at about the same time no longer lie on top of each other at your cash: the newest is at the top and the
   others move down. The Vault shows them as one sum.
 - Needs Custom Boss Challenge 2.19.0 or newer, which now does the shield, the dash, the slower speed and the cash (#67).

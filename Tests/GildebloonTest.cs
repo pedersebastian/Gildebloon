@@ -112,6 +112,19 @@ public abstract class GildebloonTest : BossModTest
     protected static Il2CppAssets.Scripts.Simulation.Bloons.Bloon CurrentBoss =>
         InGame.instance.bridge.Simulation.map.spawner.bossBloonManager.CurrentBoss!;
 
+    private static GildebloonBoss Mod => BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>();
+
+    /// <summary>The Vault, CBC's panel for the boss, while it is on the screen, and its text and how full its gauge is</summary>
+    protected static GameObject? Vault => PanelOnScreen(Mod);
+
+    protected static Il2CppTMPro.TMP_Text VaultText => Vault!.transform.Find("Text").GetComponent<Il2CppTMPro.TMP_Text>();
+
+    protected static float VaultGauge => Vault!.transform.Find("Gauge").GetComponent<UnityEngine.UI.Image>().fillAmount;
+
+    /// <summary>CBC's line about the selected tower, while it is on the screen</summary>
+    protected static Il2CppTMPro.TMP_Text? SeizedLine =>
+        TowerTextOnScreen == null ? null : GameObject.Find("CustomBossTowerLine").GetComponent<Il2CppTMPro.TMP_Text>();
+
     /// <summary>The shield on the boss as the game has it, whoever put it there</summary>
     protected static float Armour(Il2CppAssets.Scripts.Simulation.Bloons.Bloon boss) => boss.HasArmour ? boss.CurrentArmourAmount : 0;
 

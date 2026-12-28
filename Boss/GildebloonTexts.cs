@@ -19,6 +19,9 @@ internal static class GildebloonTexts
     public static string Shown(this string key, params object[] args) =>
         string.Format(CbcText.Shape(key.Localize()), args);
 
+    /// <summary>A text in the player's language for what CBC shows, which shapes it for Arabic itself</summary>
+    public static string Told(this string key, params object[] args) => string.Format(key.Localize(), args);
+
     public static readonly string GildebloonRepossessionTitle = Key(nameof(GildebloonRepossessionTitle), "Repossession!");
     public static readonly string GildebloonTowerFrozen = Key(nameof(GildebloonTowerFrozen), "1 tower frozen for {0} s");
     public static readonly string GildebloonTowersFrozen = Key(nameof(GildebloonTowersFrozen), "{0} towers frozen for {1} s");

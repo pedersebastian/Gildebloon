@@ -179,7 +179,7 @@ public class GildebloonSoakTest : GildebloonTest
         {
             CreateTowerAt(InGame.instance.bridge, new Vector2(boss.Position.X + 25, boss.Position.Y + 30), match.GetTowerFromId("BananaFarm"), costOverride: 0);
             CreateTowerAt(InGame.instance.bridge, new Vector2(boss.Position.X + 45, boss.Position.Y - 25), match.GetTowerFromId("DartMonkey"), costOverride: 0);
-            yield return WaitFor(() => GildebloonBrain.Stolen > 0 && GildebloonHud.Panel != null, "A Toll", 20);
+            yield return WaitFor(() => GildebloonBrain.Stolen > 0 && Vault != null, "A Toll", 20);
         }
         if (moment is "arrival" or "Toll")
         {

@@ -249,7 +249,7 @@ public class GildebloonShieldLookTest : GildebloonTest
         yield return Shielded(2);
         manager.CurrentBoss!.Destroy();
         yield return new WaitForSecondsRealtime(0.5f);
-        AssertEquals(GildebloonHud.ShieldShown, 0f, "The bar goes when the boss is taken away");
+        AssertEquals((ShieldOnScreen ?? 0), 0f, "The bar goes when the boss is taken away");
 
         // Leaked with it up, and a restart
         yield return Shielded(3);
@@ -257,12 +257,12 @@ public class GildebloonShieldLookTest : GildebloonTest
         yield return WaitForEachFrame(() => bridge.Simulation.GameOver, "The match being over", 5);
         yield return null;
         yield return null;
-        AssertEquals(GildebloonHud.ShieldShown, 0f, "The bar goes when it leaks");
+        AssertEquals((ShieldOnScreen ?? 0), 0f, "The bar goes when it leaks");
         InGame.instance.RunRestart();
         for (var start = Time.realtimeSinceStartup; Time.realtimeSinceStartup - start < 2;)
         {
             yield return null;
-            if (GildebloonHud.ShieldShown > 0) Fail("The bar shows after a restart");
+            if ((ShieldOnScreen ?? 0) > 0) Fail("The bar shows after a restart");
         }
         yield return ToMainMenu();
 
@@ -275,7 +275,7 @@ public class GildebloonShieldLookTest : GildebloonTest
             yield return WaitForEachFrame(() => GildebloonLook.CurrentAnimation != "Spawn", "Spawn to its end", 6);
             yield return new WaitForSecondsRealtime(0.5f);
             manager.CurrentBoss!.SetHealth((int) (manager.CurrentBoss.bloonModel.maxHealth * 0.79f));
-            yield return WaitForEachFrame(() => GildebloonHud.ShieldShown > 0, $"Tier {tier}'s shield bar", 5);
+            yield return WaitForEachFrame(() => (ShieldOnScreen ?? 0) > 0, $"Tier {tier}'s shield bar", 5);
         }
     }
 }

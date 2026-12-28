@@ -12,7 +12,7 @@ Issue numbers from its time as a part of CBC (#25, #235, #291, #363 to #388) are
 | `Boss/GildebloonBoss.cs` | what CBC asks a boss mod for: names, numbers, rounds and the hooks that lead to the rest |
 | `Boss/Gildebloon.cs` | the models of its tiers and Tax Collectors, and what it changes on the towers |
 | `Boss/GildebloonBrain.cs` | what it does in a match: Toll, Vault, shield, dash, Repossession, Interest, Payout |
-| `Visuals/GildebloonHud.cs` | the Vault, the shield bar, the banner and the amounts at the player's cash |
+| `Visuals/GildebloonHud.cs` | what CBC's panel and shield bar show (the Vault), the banner and the amounts at the player's cash |
 | `Visuals/GildebloonLook.cs`, `GildebloonBody*.cs` | its body, its animations and what towers put on it |
 | `Visuals/GildebloonSeizeLook.cs`, `GildebloonPadlock.cs` | the ring, the coins and the padlocks of a Repossession |
 | `Visuals/GildebloonMapLook.cs`, `GildebloonMapOoze.cs`, `GildebloonPileMesh.cs` | the pile of money and the glow round the map |
@@ -66,19 +66,19 @@ What it does and when is said to CBC once a match (`GildebloonBrain.Plan`), and 
 
 ## On the screen
 
-`Visuals/GildebloonHud.cs` shows, on the match's own canvas:
+CBC shows the first three, from what `Visuals/GildebloonHud.cs` tells it (`SetUp` once a match, `FillPanel` each simulation
+frame). The other two are Gildebloon's own, on the match's canvas.
 
-- **The Vault**, a panel under the left end of the boss's health bar with what it holds. It follows the boss panel, which the
-  game puts at different heights on narrow and wide screens, and has its own row under the shield bar: there it is clear of
-  the shop and the settings button on every screen format, and of the tower menu. A bar in it fills until the next Toll and is red in the last
-  1.5 s, so there is time to spend the cash first. What goes in or out shows beside it, amounts that come within 0.3 s as
-  one, and the amount lights up green when Elite's Interest comes.
+- **The Vault**, CBC's panel for a boss (`context.Panel`): what it holds, and beside that for 2.5 s what went in last, amounts
+  that come within 0.3 s as one. Its gauge fills until the next Toll and is red in the last 1.5 s, so there is time to spend
+  the cash first. The amount lights up green when Elite's Interest comes. CBC puts the panel where there is room.
+- **The shield bar** under the skulls (`context.ShieldBar`), in gold. It empties as the shield is hit and blinks in its last
+  two seconds (#27).
+- **A seized tower's time left**, under the Vault, when the tower is selected (`Panel.TowerText`). CBC shapes its texts for
+  Arabic itself, so it is given them as written (`GildebloonTexts.Told`), not as Gildebloon's own go on the screen (`Shown`).
 - **What it takes at the player's own cash:** "-$700" under the cash, and coins that fly from there to Gildebloon, or back at
   the Payout. The newest amount is at the top and pushes the others down a line; at most four show.
-- **The shield bar** under the skulls, a copy of the game's bar for Diamondback's tail with gold in it. It empties as the
-  shield is hit and blinks in its last two seconds (#27). It goes below the game's own bars there.
 - **The Repossession banner**, on the half of the screen Gildebloon isn't on, with a line for each thing it took.
-- **A seized tower's time left**, under the Vault, when the tower is selected.
 
 `GildebloonScreenTest` checks in five screen formats that these are on the screen and clear of each other and of the game's
 own buttons.

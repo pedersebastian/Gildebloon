@@ -18,21 +18,21 @@ public class GildebloonTollBarTest : GildebloonTest
     protected override IEnumerator RunOn()
     {
         yield return SpawnGildebloon(50_000);
-        yield return WaitFor(() => GildebloonHud.Panel != null, "The Vault", 10);
+        yield return WaitFor(() => Vault != null, "The Vault", 10);
         var stolen = GildebloonBrain.TotalStolen;
         yield return WaitForEachFrame(() => GildebloonBrain.TotalStolen > stolen, "The first Toll", 15);
         yield return null;
         yield return null;
         var time = InGame.instance.bridge.Simulation.time;
         var start = time.elapsed;
-        Assert(GildebloonHud.TollShown < 0.1f, $"The bar starts over after a Toll: {GildebloonHud.TollShown:0.00}");
+        Assert(VaultGauge < 0.1f, $"The bar starts over after a Toll: {VaultGauge:0.00}");
 
         stolen = GildebloonBrain.TotalStolen;
         var (highest, last) = (0f, 0f);
         yield return WaitForEachFrame(() =>
         {
             if (GildebloonBrain.TotalStolen > stolen) return true;
-            var shown = GildebloonHud.TollShown;
+            var shown = VaultGauge;
             Assert(shown >= last - 0.001f, $"The bar only goes up between Tolls: {last:0.00} -> {shown:0.00}");
             var passed = (time.elapsed - start) / (float) BossTimer.FramesPerSecond / GildebloonBrain.TollSeconds;
             Assert(Math.Abs(shown - passed) < 0.12f, $"The bar shows {shown:0.00} after {passed:0.00} of the time");
@@ -56,7 +56,7 @@ public class GildebloonCashPopsTest : GildebloonTest
         foreach (var cash in new[] {5_000d, 999_999_999d})
         {
             yield return SpawnGildebloon(cash);
-            yield return WaitFor(() => GildebloonHud.Panel != null, "The Vault", 10);
+            yield return WaitFor(() => Vault != null, "The Vault", 10);
             // right after a Toll, so no other comes among them
             var before = GildebloonBrain.TotalStolen;
             yield return WaitForEachFrame(() => GildebloonBrain.TotalStolen > before, "A Toll", 15);
@@ -86,8 +86,7 @@ public class GildebloonCashPopsTest : GildebloonTest
             for (var i = 1; i < pops.Count; i++)
                 Assert(InkRect(pops[i]).yMin > InkRect(pops[i - 1]).yMax, $"{pops[i].text}, the newer, is over {pops[i - 1].text}");
 
-            var change = GildebloonHud.Panel!.transform.Find("Change").GetComponent<TMP_Text>();
-            AssertEquals(change.text, "+" + GildebloonHud.Money(GildebloonBrain.TotalStolen - before), "The Vault shows what they took together");
+            AssertEquals(VaultText.text, $"{GildebloonHud.Money(GildebloonBrain.Stolen)}  +{GildebloonHud.Money(GildebloonBrain.TotalStolen - before)}", "The Vault shows what they took together");
             yield return Screenshot($"gildebloon-cash-pops-{cash:0}");
             yield return ToMainMenu();
         }

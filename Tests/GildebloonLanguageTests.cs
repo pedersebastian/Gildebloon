@@ -88,7 +88,7 @@ public class GildebloonLanguageTest : GildebloonTest
         yield return WaitFor(() => towers.GetTowersByBaseId(GildebloonBrain.FarmBaseId).ToList().Count > 0 &&
                                    towers.GetTowersByBaseId("DartMonkey").ToList().Count > 0, "The farm and the monkey", 10);
         var farm = towers.GetTowersByBaseId(GildebloonBrain.FarmBaseId).ToList()[0];
-        yield return WaitFor(() => GildebloonHud.Panel != null, "The Vault", 10);
+        yield return WaitFor(() => Vault != null, "The Vault", 10);
 
         // The banner of a real Repossession
         boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
@@ -113,16 +113,16 @@ public class GildebloonLanguageTest : GildebloonTest
             var ink = InkRect(banner);
             Log($"{language}: banner with {many} is {ink.width / Screen.height:0.00} x {ink.height / Screen.height:0.00} of the screen's height");
             Expect(ink.width <= Screen.height * 4f / 3, $"the banner with {many} is wider than a 4:3 screen: {ink.width / Screen.height:0.00} of its height");
-            var vault = ScreenRect(GildebloonHud.Panel!.GetComponent<RectTransform>());
+            var vault = ScreenRect(Vault!.GetComponent<RectTransform>());
             Expect(!ink.Overlaps(vault), $"the banner with {many} {ink} runs into the Vault {vault}");
         }
         yield return Screenshot($"gildebloon-language-{language}-banner-long");
 
         // The seized farm selected
         TowerSelectionMenu.instance.SelectTower(bridge.GetAllTowers().ToList().First(tower => tower.tower.Pointer == farm.Pointer));
-        yield return WaitForEachFrame(() => GildebloonHud.SeizedLine != null, "The seized farm's line", 5);
+        yield return WaitForEachFrame(() => SeizedLine != null, "The seized farm's line", 5);
         yield return new WaitForSecondsRealtime(0.7f);
-        var line = AssertNotNull(GildebloonHud.SeizedLine, "The seized farm's line is up")!;
+        var line = AssertNotNull(SeizedLine, "The seized farm's line is up")!;
         Log($"{language}: seized line {string.Join(" / ", Lines(line))}, in {line.font.name}");
         CheckFont(line);
         yield return Screenshot($"gildebloon-language-{language}-seized");
@@ -163,12 +163,14 @@ public class GildebloonLanguageTest : GildebloonTest
         string Cash() => string.Concat(Lines(AssertNotNull(GildebloonHud.CashText(), "The player's cash on the screen")!));
         string Wanted() => GildebloonHud.Money(Math.Floor(InGame.instance.bridge.GetCash(-1)));
         for (var start = Time.realtimeSinceStartup; Cash() != Wanted() && Time.realtimeSinceStartup - start < 3;) yield return null;
-        var amount = GildebloonHud.Panel!.transform.Find("Amount").GetComponent<TMP_Text>();
+        // what went in has gone from beside the amount
+        for (var start = Time.realtimeSinceStartup; VaultText.text.Contains('+') && Time.realtimeSinceStartup - start < 4;) yield return null;
+        var amount = VaultText;
         var between = GildebloonHud.Money(100_000)[^4];
-        Log($"{language}: the game's cash {Cash()}, the Vault {GildebloonHud.Shown}, between thousands U+{(int) between:X4}");
+        Log($"{language}: the game's cash {Cash()}, the Vault {VaultText.text}, between thousands U+{(int) between:X4}");
         Expect(Cash() == Wanted(), $"the game shows the cash as {Cash()} and Gildebloon as {Wanted()}");
         Expect(Cash().Length > 5 && Cash()[^4] == between, $"the game's {Cash()} has no U+{(int) between:X4} between thousands");
-        Expect(GildebloonHud.Shown == GildebloonHud.Money(GildebloonBrain.Stolen), $"the Vault shows {GildebloonHud.Shown}");
+        Expect(VaultText.text == GildebloonHud.Money(GildebloonBrain.Stolen), $"the Vault shows {VaultText.text}");
         Expect(inBanner.StartsWith("-$", StringComparison.Ordinal) && inBanner.Length > 5 && inBanner[^4] == between,
             $"the banner shows the amount as {inBanner}");
 
@@ -178,13 +180,13 @@ public class GildebloonLanguageTest : GildebloonTest
             Expect(missing.Count == 0, $"{text.name}'s font {text.font.name} lacks {string.Join(" ", missing.Select(letter => $"U+{(int) letter:X4}"))}");
         }
 
-        var change = GildebloonHud.Panel.transform.Find("Change").GetComponent<TMP_Text>();
-        foreach (var (text, sign) in new[] {(amount, ""), (change, "+")})
+        // CBC writes it again only when it changes
+        foreach (var wanted in new[] {GildebloonHud.Money(999_999_999), $"{GildebloonHud.Money(999_999_999)}  +{GildebloonHud.Money(99_999_999)}"})
         {
-            var shown = text.text;
-            text.text = sign + GildebloonHud.Money(999_999_999);
-            CheckText(text, $"Vault's {text.name}", [sign + GildebloonHud.Money(999_999_999)]);
-            text.text = shown;
+            var shown = amount.text;
+            amount.text = wanted;
+            CheckText(amount, "Vault's text", [wanted]);
+            amount.text = shown;
         }
     }
 

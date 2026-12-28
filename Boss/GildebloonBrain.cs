@@ -150,10 +150,10 @@ public static class GildebloonBrain
     /// <summary>Whether the shield is up; for the look</summary>
     public static bool Shielded => vault is {Shield: > 0};
 
-    /// <summary>How much of the shield is left, 0-1, or 0 without one; for the HUD</summary>
+    /// <summary>How much of the shield is left, 0-1, or 0 without one; for tests</summary>
     public static float ShieldLeft => vault is {ShieldMax: > 0} current ? Math.Clamp(current.Shield / current.ShieldMax, 0, 1) : 0;
 
-    /// <summary>The seconds until the shield goes, or 0; for the HUD</summary>
+    /// <summary>The seconds until the shield goes, or 0; for tests</summary>
     public static float ShieldSecondsLeft => vault is {Shield: > 0} current ? current.ShieldSeconds : 0;
 
     /// <summary>How far it is to the next Toll, 1 right after one and 0 as it comes; 0 without a Gildebloon. For the HUD</summary>

@@ -75,7 +75,7 @@ public class GildebloonInterestTest : GildebloonTest
 
             // At normal speed Interest is a second apart, longer than the light
             bridge.SetFastForward(false);
-            var amount = GildebloonHud.Panel!.transform.Find("Amount").GetComponent<TMP_Text>();
+            var amount = VaultText;
             var shown = GildebloonHud.InterestShown;
             yield return WaitForEachFrame(() => GildebloonHud.InterestShown > shown, "The Vault showing the Interest", 10);
             yield return WaitForEachFrame(() => amount.color.g > amount.color.r, "The amount green", 0.4f);

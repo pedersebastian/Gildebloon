@@ -47,10 +47,10 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override void HideMapLook() => GildebloonMapLook.Hide();
 
-    /// <summary>The Vault, the look of the body and its helpers, the pile of money and the padlocks, each guarded on its own</summary>
+    /// <summary>The banner and the coins, the look of the body and its helpers, the pile of money and the padlocks, each guarded on its own</summary>
     public override bool OnUpdate(BossFrameContext context)
     {
-        Guard("Vault", GildebloonHud.Update);
+        Guard("banner", GildebloonHud.Update);
         Guard("look", () => GildebloonLook.Update(context.InMatch));
         Guard("pile of money", GildebloonMapLook.Update);
         Guard("Repossession", () => GildebloonSeizeLook.Update(context.InMatch));
@@ -111,8 +111,7 @@ public sealed class GildebloonBoss : ModCustomBoss
         GildebloonBrain.Reset();
         GildebloonBrain.Resume(context.ResumedState);
         GildebloonBrain.Plan(context.Abilities);
-        // GildebloonHud has one of its own
-        context.ShieldBar.Visible = false;
+        GildebloonHud.SetUp(context);
         GildebloonLook.ClearAll();
     }
 
@@ -120,7 +119,11 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override void OnMatchEnd(BossMatchContext context) => GildebloonBrain.Reset();
 
-    public override void OnTick(BossTickContext context) => GildebloonBrain.Tick(context);
+    public override void OnTick(BossTickContext context)
+    {
+        GildebloonBrain.Tick(context);
+        Guard("Vault", () => GildebloonHud.FillPanel(context.Panel));
+    }
 
     // The Tax Collectors: no boss skin, and a leak takes cash instead of lives
     public override IReadOnlyCollection<string> OwnedBloonIds => Gildebloon.CollectorKinds.Select(kind => kind.Id).ToArray();
