@@ -126,10 +126,7 @@ public static class Gildebloon
     /// <summary>How long it can't be hurt at a skull: the Repossession</summary>
     public const float SkullSeconds = 3;
 
-    // Action ids of its behaviours
-    internal const string SkullInvulnerable = "GildeInvulnOn";
-    internal const string SkullVulnerable = "GildeInvulnOff";
-    internal const string SkullTimer = "GildeSkullTimer";
+    // Action id of the Tax Collectors sent at a skull
     internal const string SkullCollectors = "GildeCollectors";
 
     /// <summary>
@@ -154,10 +151,8 @@ public static class Gildebloon
                 var source = Definition.HostModelId(elite, tier);
                 if (!gameModel.DoesBloonExist(source)) continue;
                 var collector = CollectorFor(elite, tier);
-                var model = Create(gameModel.GetBloon(source), elite, tier,
-                    gameModel.DoesBloonExist(collector) ? collector : gameModel.DoesBloonExist(CollectorId) ? CollectorId : null,
-                    Invulnerability(gameModel));
-                Unbloonarius(model, gameModel);
+                var model = Create(gameModel, source, elite, tier,
+                    gameModel.DoesBloonExist(collector) ? collector : gameModel.DoesBloonExist(CollectorId) ? CollectorId : null);
                 added += Add(gameModel, model);
             }
         }
@@ -172,23 +167,8 @@ public static class Gildebloon
     public static void ChangeMatch(BossModelContext context)
     {
         // Every attack of the acid towers, at every upgrade, does more damage to bloons with Gildebloon's tag
-        AddDamageModifier(context, tower => System.Array.IndexOf(AcidTowers, tower.baseId) >= 0, Tarnish, AcidDamage);
+        context.AddDamageModifierForTag(tower => System.Array.IndexOf(AcidTowers, tower.baseId) >= 0, Tarnish, Tag, AcidDamage);
         AddCashResistance(context);
-    }
-
-    /// <summary>
-    /// Makes the hits of the towers that pass <paramref name="where"/> do <paramref name="multiplier"/> times their damage to
-    /// Gildebloon. The game skips a projectile's damage modifiers while its <c>hasDamageModifiers</c> is false, and CBC
-    /// 2.18.0 leaves it as it was: an Alchemist's hit got no bonus (#61)
-    /// </summary>
-    private static void AddDamageModifier(BossModelContext context, System.Func<Il2CppAssets.Scripts.Models.Towers.TowerModel, bool> where,
-        string name, float multiplier)
-    {
-        // Looking for the towers goes through all their models, so only once
-        var towers = context.Towers(where);
-        var names = towers.Select(tower => tower.name).ToHashSet();
-        context.AddDamageModifierForTag(tower => names.Contains(tower.name), name, Tag, multiplier);
-        foreach (var projectile in towers.SelectMany(context.DamagingProjectiles)) projectile.hasDamageModifiers = true;
     }
 
     /// <summary>Whether a tower model's attacks have Tarnish (<see cref="ChangeMatch"/>), for tests</summary>
@@ -205,96 +185,41 @@ public static class Gildebloon
     /// <summary>
     /// Gildebloon's model for a tier, from Bloonarius's model of the same tier
     /// </summary>
-    public static BloonModel Create(BloonModel source, bool elite, int tier, string? collector,
-        (SetInvulnerableActionModel On, SetInvulnerableActionModel Off)? invulnerability)
+    public static BloonModel Create(GameModel gameModel, string source, bool elite, int tier, string? collector)
     {
-        var id = IdOf(elite, tier);
-        var model = source.Clone().Cast<BloonModel>();
-        model.id = id;
-        model.name = id;
-        model._name = id;
+        var model = BossModels.Copy(gameModel, source, IdOf(elite, tier));
         model.baseId = Name;
 
         var index = tier - 1;
         model.maxHealth = (elite ? EliteHealth : Health)[index];
-        model.speed = Speed[index];
-        model.speedFrames = Speed[index] / 60f;
+        BossModels.SetSpeed(model, Speed[index]);
 
-        // Bloonarius's spew, spawns and bleed go; what plays its look and sounds stays
-        model.RemoveBehaviors<HealthPercentTriggerModel>();
-        model.RemoveBehaviors<PlayAnimTriggerActionModel>();
-        model.RemoveBehaviors<SpawnBloonsActionModel>();
+        // Bloonarius's spew, spawns and bleed go, and its death animation: the look bursts into coins instead (#25)
+        BossModels.RemoveHostAbilities(model);
+        BossModels.SoundLike(model, gameModel, Presentation);
 
         // Repossession at each skull: it can't be hurt for a moment and sends its Tax Collectors. Like the game's bosses,
         // no hit takes it past a skull.
-        var skulls = elite ? EliteSkulls : Skulls;
-        var actions = new[] {SkullInvulnerable, SkullTimer, SkullCollectors}
-            .Where(action => (action != SkullCollectors || collector != null) && (action == SkullCollectors || invulnerability != null));
-        model.AddBehavior(new HealthPercentTriggerModel("GildeSkulls", false, new Il2CppStructArray<float>(skulls),
-            new Il2CppStringArray(actions.ToArray()), true));
-        if (invulnerability is var (on, off))
-        {
-            var invulnerable = on.Clone().Cast<SetInvulnerableActionModel>();
-            invulnerable.actionId = SkullInvulnerable;
-            var vulnerable = off.Clone().Cast<SetInvulnerableActionModel>();
-            vulnerable.actionId = SkullVulnerable;
-            model.AddBehavior(invulnerable);
-            model.AddBehavior(new WaitForSecondsActionModel("GildeSkullTimer", SkullSeconds, SkullTimer,
-                new Il2CppStringArray(new[] {SkullVulnerable})));
-            model.AddBehavior(vulnerable);
-        }
+        BossModels.SetSkulls(model, gameModel, elite ? EliteSkulls : Skulls, SkullSeconds);
         if (collector != null)
         {
             // The game looks the boss name up in its own boss data for the spawned bloons' skin; Gildebloon and an empty
             // name aren't there, so they get the skin of the boss it is made from
             model.AddBehavior(new SpawnBloonsActionModel("GildeCollectors", SkullCollectors, collector, Collectors[index],
                 1.0f, 30, 0, 0, new Il2CppStringArray(0), new Il2CppStringArray(0), 0, false, 0, 0, Source));
+            var skulls = model.GetBehavior<HealthPercentTriggerModel>();
+            skulls.actionIds = new Il2CppStringArray(skulls.actionIds.ToArray().Append(SkullCollectors).ToArray());
         }
 
         // Skittish (a big hit sends it ahead) is GildebloonBrain's: the game's DamageTakenTriggerModel and
         // DashForwardsActionModel do nothing on a boss (tested 2026-11-18). Tarnish (acid hurts gold) goes by its tag:
         // the game's IncreaseDamageFromTypeModel did nothing either, so the acid towers get a bonus against the tag.
-        model.tags = new Il2CppStringArray(model.tags.ToArray().Append(Tag).ToArray());
-        model.typedTagsBitmaskInitialized = false;
+        BossModels.AddTag(model, Tag);
         return model;
     }
 
     /// <summary>The game bloon whose pops, sounds and end Gildebloon gets in place of Bloonarius's</summary>
     public const string Presentation = "Zomg";
-
-    /// <summary>
-    /// Takes out what would show or sound like Bloonarius (#25): its pop effect and sounds become a ZOMG's, and its
-    /// death animation goes (the look bursts into coins instead, GildebloonLook)
-    /// </summary>
-    private static void Unbloonarius(BloonModel model, GameModel gameModel)
-    {
-        model.RemoveBehaviors<SpawnDeathAnimModel>();
-        var other = gameModel.DoesBloonExist(Presentation) ? gameModel.GetBloon(Presentation) : null;
-        if (other == null) return;
-        Swap<PopEffectModel>(model, other);
-        Swap<CreateSoundOnDamageBloonModel>(model, other);
-        Swap<CreateSoundOnSpawnBloonModel>(model, other);
-    }
-
-    private static void Swap<T>(BloonModel model, BloonModel other) where T : Il2CppAssets.Scripts.Models.Model
-    {
-        var theirs = other.GetBehaviors<T>().ToList();
-        model.RemoveBehaviors<T>();
-        foreach (var behavior in theirs) model.AddBehavior(behavior.Clone().Cast<T>());
-    }
-
-    /// <summary>
-    /// Blastapopoulos's actions that make it unhurtable at a skull and hurtable again, sounds and all, or null if a game
-    /// update took them away
-    /// </summary>
-    private static (SetInvulnerableActionModel, SetInvulnerableActionModel)? Invulnerability(GameModel gameModel)
-    {
-        if (!gameModel.DoesBloonExist("Blastapopoulos1")) return null;
-        var actions = gameModel.GetBloon("Blastapopoulos1").GetBehaviors<SetInvulnerableActionModel>().ToList();
-        var on = actions.FirstOrDefault(action => action.set);
-        var off = actions.FirstOrDefault(action => !action.set);
-        return on != null && off != null ? (on, off) : null;
-    }
 
     /// <summary>
     /// Gildebloon guards its gold against the towers that make money (#25): towers that can make cash do this share of
@@ -331,7 +256,7 @@ public static class Gildebloon
     /// <summary>See <see cref="CashTowerDamage"/>. Safe to call again.</summary>
     private static void AddCashResistance(BossModelContext context)
     {
-        AddDamageModifier(context, tower => !IsMonkeyTown(tower) && MakesCash(tower), CashResistance, CashTowerDamage);
+        context.AddDamageModifierForTag(tower => !IsMonkeyTown(tower) && MakesCash(tower), CashResistance, Tag, CashTowerDamage);
 
         // The towers in a Monkey Town's reach do less to Gildebloon; one Monkey Town's is enough (unique)
         foreach (var town in context.Towers(IsMonkeyTown))
@@ -356,15 +281,12 @@ public static class Gildebloon
         // a game without the fortified one gets the plain one
         if (!gameModel.DoesBloonExist(source)) source = source.Replace("Fortified", "");
         if (!gameModel.DoesBloonExist(source)) return null;
-        var model = gameModel.GetBloon(source).Clone().Cast<BloonModel>();
-        model.id = id;
-        model.name = id;
-        model._name = id;
+        var model = BossModels.Copy(gameModel, source, id);
         // A leak takes cash, no lives: not its own, nor what the bloons inside it would cost
         model.leakDamage = 0;
         model.totalLeakDamage = new Il2CppSystem.Nullable<float>(0f);
         model.leakDamageMultiplier = 0;
-        model.AddBehavior(new ColorModel("GildeGold", 1f, 0.8f, 0.2f, 1f));
+        BossModels.Tint(model, new UnityEngine.Color(1f, 0.8f, 0.2f));
         return model;
     }
 

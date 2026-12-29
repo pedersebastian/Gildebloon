@@ -5,7 +5,6 @@ using System.Linq;
 using BTD_Mod_Helper.Extensions;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -20,11 +19,7 @@ public class GildebloonEveryTierTest : GildebloonTest
     {
         foreach (var elite in new[] {false, true})
         {
-            var dcm = WeakBossDcm();
-            dcm.disableDoubleCash = true;
-            dcm.bloonModifiers.healthMultipliers.boss = 1;
-            dcm.bloonModifiers.bossSpeedMultiplier = 0.2f;
-            yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Elite = elite, Tiers = 5}));
+            yield return StartMatch(elite: elite, tiers: 5, doubleCash: false, health: 1, speed: 0.2f);
             var bridge = InGame.instance.bridge;
             var manager = bridge.Simulation.map.spawner.bossBloonManager;
             for (var tier = 1; tier <= 5; tier++)
@@ -39,17 +34,17 @@ public class GildebloonEveryTierTest : GildebloonTest
                 var before = GildebloonBrain.TotalStolen;
                 yield return WaitForEachFrame(() => GildebloonBrain.TotalStolen > before, $"{id}'s Toll", 15);
                 AssertEquals(GildebloonBrain.TotalStolen - before, Math.Floor(100_000 * (elite ? GildebloonBrain.EliteTollShare : GildebloonBrain.TollShare)), $"{id}'s Toll");
-                AssertEquals(GildebloonBrain.Armour(boss), 0f, $"{id}'s shield after a Toll");
+                AssertEquals(Armour(boss), 0f, $"{id}'s shield after a Toll");
 
                 var (cash, stolen, frames) = (bridge.GetCash(-1), GildebloonBrain.TotalStolen, bridge.Simulation.time.elapsed);
                 var skull = (elite ? Gildebloon.EliteSkulls : Gildebloon.Skulls)[0];
                 Hurt(boss, boss.bloonModel.maxHealth * (1 - skull + 0.01f));
-                yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) > 0, $"{id}'s shield", 5);
+                yield return WaitForEachFrame(() => Armour(boss) > 0, $"{id}'s shield", 5);
                 var seized = GildebloonBrain.TotalStolen - stolen;
                 AssertEquals(seized, Math.Floor(cash * (elite ? GildebloonBrain.EliteSkullShare : GildebloonBrain.SkullShare)), $"What {id} takes at a skull");
                 var most = Math.Ceiling(boss.bloonModel.maxHealth * (elite ? GildebloonBrain.EliteSkullShield : GildebloonBrain.SkullShield));
                 var shield = Math.Min(Math.Round(seized * GildebloonBrain.ShieldPerCashFor(elite, tier)), most);
-                Assert(Math.Abs(GildebloonBrain.Armour(boss) - shield) < 2, $"{id}'s shield is {shield}: {GildebloonBrain.Armour(boss)}");
+                Assert(Math.Abs(Armour(boss) - shield) < 2, $"{id}'s shield is {shield}: {Armour(boss)}");
 
                 var (kind, count) = (Gildebloon.CollectorFor(elite, tier), Gildebloon.Collectors[tier - 1]);
                 var seen = new HashSet<IntPtr>();
@@ -90,16 +85,12 @@ public class GildebloonMapsTest : GildebloonTest
         var problems = new List<string>();
         foreach (var map in Picked())
         {
-            var dcm = WeakBossDcm();
-            dcm.map = map;
-            dcm.bloonModifiers.healthMultipliers.boss = 1;
-            dcm.bloonModifiers.bossSpeedMultiplier = 0.1f;
-            yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+            yield return StartMatch(map: map, health: 1, speed: 0.1f);
             var sim = InGame.instance.bridge.Simulation;
             sim.map.spawner.bossBloonManager.SpawnBoss(1, false);
             yield return WaitFor(() => GildebloonBrain.Active && GildebloonLook.Look != null, $"Gildebloon and its look on {map}", 15);
             var boss = CurrentBoss;
-            var exit = GildebloonBrain.ExitOf(boss);
+            var exit = ExitOf(boss);
             var pile = GildebloonMapLook.Pile != null;
             // the last path of the track, or one that goes on in another
             var last = boss.path.leakDist >= 0;
@@ -179,7 +170,7 @@ public class GildebloonSoakTest : GildebloonTest
         {
             CreateTowerAt(InGame.instance.bridge, new Vector2(boss.Position.X + 25, boss.Position.Y + 30), match.GetTowerFromId("BananaFarm"), costOverride: 0);
             CreateTowerAt(InGame.instance.bridge, new Vector2(boss.Position.X + 45, boss.Position.Y - 25), match.GetTowerFromId("DartMonkey"), costOverride: 0);
-            yield return WaitFor(() => GildebloonBrain.Stolen > 0 && GildebloonHud.Panel != null, "A Toll", 20);
+            yield return WaitFor(() => GildebloonBrain.Stolen > 0 && Vault != null, "A Toll", 20);
         }
         if (moment is "arrival" or "Toll")
         {

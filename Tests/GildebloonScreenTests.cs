@@ -7,7 +7,6 @@ using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame.TowerSelectionMenu;
 using Il2CppTMPro;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 using static GildebloonMod.OnScreen;
 
 namespace GildebloonMod;
@@ -82,7 +81,7 @@ public class GildebloonScreenTest : GildebloonTest
         CreateTowerAt(bridge, new Vector2(boss.Position.X + 25, boss.Position.Y + 30), match.GetTowerFromId("BananaFarm"), costOverride: 0);
         yield return WaitFor(() => towers.GetTowersByBaseId(GildebloonBrain.FarmBaseId).ToList().Count > 0, "The farm", 10);
         var farm = towers.GetTowersByBaseId(GildebloonBrain.FarmBaseId).ToList()[0];
-        yield return WaitFor(() => GildebloonHud.Panel != null, "The Vault", 10);
+        yield return WaitFor(() => Vault != null, "The Vault", 10);
         // the boss panel has slid in
         yield return new WaitForSecondsRealtime(1.5f);
 
@@ -92,23 +91,23 @@ public class GildebloonScreenTest : GildebloonTest
         foreach (var (ability, i) in Abilities.Select((ability, i) => (ability, i)))
             CreateTowerAt(bridge, new Vector2(100, -90 + i * 40), match.GetTowerFromId(ability), costOverride: 0);
         yield return new WaitForSecondsRealtime(0.6f);
-        var panel = GildebloonHud.Panel!.GetComponent<RectTransform>();
+        var panel = Vault!.GetComponent<RectTransform>();
         var banner = AssertNotNull(GildebloonHud.Banner, "The banner is up")!;
-        var change = panel.Find("Change").GetComponent<TMP_Text>();
-        Expect(change.isActiveAndEnabled, "what went into the Vault doesn't show");
+        Expect(VaultText.text.Contains("  +$"), "what went into the Vault doesn't show");
+        Expect(Inside(InkRect(VaultText), ScreenRect(panel)), "the Vault's text is outside it");
         Check(new()
         {
-            ["the Vault"] = ScreenRect(panel), ["what went in"] = InkRect(change), ["the banner"] = InkRect(banner),
-            ["the shield bar"] = ScreenRect(AssertNotNull(GildebloonHud.ShieldBar, "The shield bar")!)
+            ["the Vault"] = ScreenRect(panel), ["the banner"] = InkRect(banner),
+            ["the shield bar"] = ScreenRect(AssertNotNull(ShieldBarOnScreen, "The shield bar")!.GetComponent<RectTransform>())
         });
         foreach (var pop in GildebloonHud.CashPops) Check(new() {[$"'{pop.text}' at the cash"] = InkRect(pop)});
         yield return Screenshot($"gildebloon-screen-{file}-skull");
 
         // The seized farm selected
         TowerSelectionMenu.instance.SelectTower(bridge.GetAllTowers().ToList().First(tower => tower.tower.Pointer == farm.Pointer));
-        yield return WaitForEachFrame(() => GildebloonHud.SeizedLine != null, "The seized farm's line", 5);
+        yield return WaitForEachFrame(() => SeizedLine != null, "The seized farm's line", 5);
         yield return new WaitForSecondsRealtime(3f);
-        Check(new() {["the seized line"] = InkRect(GildebloonHud.SeizedLine!), ["the Vault"] = ScreenRect(panel)});
+        Check(new() {["the seized line"] = InkRect(SeizedLine!), ["the Vault"] = ScreenRect(panel)});
         yield return Screenshot($"gildebloon-screen-{file}-selected");
         TowerSelectionMenu.instance.DeselectTower();
     }
@@ -117,13 +116,13 @@ public class GildebloonScreenTest : GildebloonTest
     private IEnumerator CheckResized()
     {
         yield return SpawnGildebloon(1_000_000);
-        yield return WaitFor(() => GildebloonHud.Panel != null, "The Vault", 10);
+        yield return WaitFor(() => Vault != null, "The Vault", 10);
         yield return new WaitForSecondsRealtime(1.5f);
         foreach (var (w, h) in new[] {(1280, 720), (1024, 768), (1680, 720), (1280, 720)})
         {
             at = $"resized to {w}x{h} in a match";
             yield return Resize(w, h, FullScreenMode.Windowed);
-            Check(new() {["the Vault"] = ScreenRect(GildebloonHud.Panel!.GetComponent<RectTransform>())});
+            Check(new() {["the Vault"] = ScreenRect(Vault!.GetComponent<RectTransform>())});
         }
     }
 
@@ -156,7 +155,7 @@ public class GildebloonScreenTest : GildebloonTest
     private static string Describe(Rect rect) => $"x {rect.xMin:0}-{rect.xMax:0}, y {rect.yMin:0}-{rect.yMax:0}";
 
     private static bool Ours(Transform transform) =>
-        transform.GetComponentsInParent<Transform>(true).Any(parent => parent.name.StartsWith(Gildebloon.Name) || parent.name == "Repossession");
+        transform.GetComponentsInParent<Transform>(true).Any(parent => parent.name.StartsWith(Gildebloon.Name) || parent.name is "Repossession" or "CustomBossPanel" or "CustomBossTowerLine" or "CustomBossShield");
 
     /// <summary>The buttons on the screen, but for ones as big as a quarter of it, which only catch clicks</summary>
     private static IEnumerable<(string Name, Rect Rect)> GameControls() =>

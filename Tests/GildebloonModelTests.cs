@@ -3,11 +3,11 @@ using System.Collections;
 using System.Linq;
 using Il2CppAssets.Scripts.Data.Boss;
 using Il2CppAssets.Scripts.Models.Bloons.Behaviors;
+using Il2CppAssets.Scripts.Models.ServerEvents;
 using Il2CppAssets.Scripts.Unity;
 using BTD_Mod_Helper.Extensions;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -23,16 +23,15 @@ public class GildebloonModelTest : GildebloonTest
         AssertEquals(Gildebloon.Register(game), 0, "Registering again adds nothing");
         foreach (var elite in new[] {false, true})
         {
-            for (var tier = 1; tier <= TierMath.VanillaTiers; tier++)
+            for (var tier = 1; tier <= CbcApi.Tiers; tier++)
             {
                 var id = BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>().ModelId(elite, tier);
                 Assert(game.DoesBloonExist(id), $"{id} exists");
                 var model = game.GetBloon(id);
                 AssertEquals(model.maxHealth, (elite ? Gildebloon.EliteHealth : Gildebloon.Health)[tier - 1], $"{id} health");
-                Assert(Approximately(model.speed, Gildebloon.Speed[tier - 1]), $"{id} speed {model.speed}");
+                Assert(Math.Abs(model.speed - Gildebloon.Speed[tier - 1]) < 0.0001f, $"{id} speed {model.speed}");
                 Assert(model.isBoss, $"{id} is a boss");
-                Assert(SameValues(SkullModifier.GetSkulls(model), elite ? Gildebloon.EliteSkulls : Gildebloon.Skulls),
-                    $"{id} skulls {Show(SkullModifier.GetSkulls(model))}");
+                AssertEquals(string.Join(" ", ModCustomBoss.SkullsOf(model) ?? []), string.Join(" ", elite ? Gildebloon.EliteSkulls : Gildebloon.Skulls), $"{id} skulls");
                 AssertEquals(model.GetBehaviors<SpawnBloonsActionModel>().Count(spawn => !Gildebloon.IsCollector(spawn.bloonType)), 0,
                     $"{id} has none of Bloonarius's spawns, only its Tax Collectors");
                 AssertEquals(model.GetBehavior<SpawnBloonsActionModel>()?.bloonType, Gildebloon.CollectorFor(elite, tier),
@@ -48,23 +47,6 @@ public class GildebloonModelTest : GildebloonTest
             AssertEquals(game.GetBloon(id).leakDamage, 0f, $"{id} takes no lives");
             Assert(Gildebloon.IsCollector(id) && !Gildebloon.IsGildebloon(id), $"{id} is a Tax Collector");
         }
-
-        // Tiers above 5 are made from its tier 5, like the game's bosses'
-        var options = new BossOptions {Boss = Gildebloon.Boss, Elite = true, Tiers = 7};
-        AssertEquals(ExtraTiers.MissingVanillaTier(game, options), null, "Every tier has a source model");
-        AssertEquals(options.SourceId(7), "GildebloonElite5", "Tier 7's source");
-
-        // Share codes with it are version 8, by name, and read back the same (#25)
-        var dcm = BossMode.DefaultDcm(options);
-        var code = Persistence.SetupCode.Encode(options, dcm);
-        Assert(code.StartsWith(Persistence.SetupCode.Version8Prefix), $"A code with Gildebloon is version 8: {code}");
-        Assert(Persistence.CodeFormat.Contents(code).Contains("\"Gildebloon\""), "The code has it by name");
-        Assert(Persistence.SetupCode.TryDecode(code, out var read, out _, out var problem), $"The code loads: {problem}");
-        AssertEquals(read, options.Sanitized(), "Options read from the code");
-        var mixed = new BossOptions {Tiers = 2, TierBosses = "Lych,GildebloonElite"};
-        Assert(Persistence.SetupCode.Encode(mixed, dcm).StartsWith(Persistence.SetupCode.Version8Prefix), "A tier with it is version 8 too");
-        Assert(!Persistence.SetupCode.Encode(new BossOptions {Tiers = 1, TierBosses = ",Gildebloon"}, dcm)
-            .StartsWith(Persistence.SetupCode.Version8Prefix), "A tier that isn't played doesn't count");
 
         // Its models are added, the game's towers stay as they are (#11)
         Assert(!Gildebloon.HasTarnish(game.GetTowerFromId("Alchemist")), "The game's Alchemist has no Tarnish");
@@ -83,7 +65,14 @@ public class GildebloonNormalChallengeTest : BossModTest
     protected override IEnumerator Run()
     {
             Gildebloon.Register(Game.instance.model);
-            yield return LoadIntoGame(SetupBossChallenge(BaseDcm(), BossType.Bloonarius));
+            // As the game's own Boss Challenge screen starts one, without CBC
+            var dcm = DailyChallengeModel.CreateDefaultEditorModel();
+            (dcm.map, dcm.mode, dcm.difficulty, dcm.name, dcm.disableSaves) = ("Tutorial", "Standard", "Medium", "Test Boss Challenge", true);
+            InGameData.CreateNewInstance();
+            var data = InGameData.Editable;
+            (data.selectedMap, data.selectedMode, data.selectedDifficulty) = (dcm.map, dcm.mode, dcm.difficulty);
+            data.SetupBossChallenge("", BossType.Bloonarius, false, false, dcm, LeaderboardScoringType.GameTime);
+            yield return LoadIntoGame(data);
             var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
             manager.SpawnBoss(1, false);
             yield return new WaitForSecondsRealtime(1);
@@ -110,10 +99,7 @@ public class GildebloonExtraTierTest : GildebloonTest
     {
         foreach (var elite in new[] {false, true})
         {
-            var options = new BossOptions {Boss = Gildebloon.Boss, Elite = elite, Tiers = 10};
-            var dcm = WeakBossDcm();
-            dcm.startRules.cash = 100_000;
-            yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+            yield return StartMatch(elite: elite, tiers: 10, cash: 100_000);
             var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
             var match = InGame.instance.GetGameModel();
             foreach (var (tier, sent) in new[] {(6, 6), (10, 14)})
@@ -130,14 +116,15 @@ public class GildebloonExtraTierTest : GildebloonTest
                 AssertEquals(GildebloonLook.Problem, null, "The look loads");
                 Assert(!GildebloonLook.Tinted, $"{id} has its own model");
                 yield return WaitFor(() => GildebloonBrain.Stolen > 0, $"{id}'s Toll", 15);
+                Assert(GildebloonLook.Look!.GetComponentsInChildren<MeshRenderer>().Any(part => part.sharedMaterials.Length > 1), $"{id} glows");
+                yield return Screenshot($"gildebloon-tier{tier}{(elite ? "-elite" : "")}");
 
                 var repossessions = GildebloonHud.Repossessions;
                 var skull = (elite ? Gildebloon.EliteSkulls : Gildebloon.Skulls)[0];
                 // Real damage: the game's skull trigger, which sends the Tax Collectors, doesn't hear SetHealth
-                boss.Damage(boss.bloonModel.maxHealth * (1 - skull + 0.01f), null, false, false, false, null, Il2Cpp.BloonProperties.None,
-                    Il2Cpp.BloonProperties.None, false, true, true, true, new Il2CppSystem.Nullable<int>());
+                Hurt(boss, boss.bloonModel.maxHealth * (1 - skull + 0.01f));
                 yield return WaitFor(() => GildebloonHud.Repossessions > repossessions, $"{id}'s Repossession", 10);
-                Assert(GildebloonBrain.Armour(boss) > 0, $"{id} has its shield");
+                Assert(Armour(boss) > 0, $"{id} has its shield");
                 var collector = Gildebloon.CollectorFor(elite, tier);
                 var seen = new System.Collections.Generic.HashSet<IntPtr>();
                 yield return WaitForEachFrame(() =>
@@ -145,7 +132,7 @@ public class GildebloonExtraTierTest : GildebloonTest
                     foreach (var bloon in InGame.instance.GetBloons().Where(bloon => bloon.bloonModel.id == collector)) seen.Add(bloon.Pointer);
                     return seen.Count >= sent;
                 }, $"{id}'s {sent} Tax Collectors, one a second", 40);
-                Log($"{id}: {boss.bloonModel.maxHealth} health, shield {GildebloonBrain.Armour(boss)}, {seen.Count} {collector}");
+                Log($"{id}: {boss.bloonModel.maxHealth} health, shield {Armour(boss)}, {seen.Count} {collector}");
 
                 foreach (var bloon in InGame.instance.GetBloons().ToList()) bloon.Destroy();
                 yield return WaitFor(() => !GildebloonBrain.Active, $"{id} leaving", 5);
@@ -176,12 +163,7 @@ public class GildebloonCashGuardTest : GildebloonTest
                  })
             AssertEquals(cashTowers.Contains(tower), makesCash, $"{tower} makes cash");
 
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 20000;
-        dcm.bloonModifiers.healthMultipliers.boss = 30;
-        dcm.bloonModifiers.bossSpeedMultiplier = 0.2f;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 20000, health: 30, speed: 0.2f);
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
         yield return UntilBossArrives();

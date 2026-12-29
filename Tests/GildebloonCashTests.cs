@@ -5,7 +5,6 @@ using BTD_Mod_Helper.Extensions;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using Il2CppTMPro;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -17,10 +16,7 @@ public class GildebloonCollectorLeakTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 100_000;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 100_000);
         var bridge = InGame.instance.bridge;
 
         foreach (var kind in Gildebloon.CollectorKinds)
@@ -50,10 +46,7 @@ public class GildebloonInterestTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Elite = true, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 50_000;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(elite: true, cash: 50_000);
 
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -71,11 +64,11 @@ public class GildebloonInterestTest : GildebloonTest
             var stolen = GildebloonBrain.TotalStolen;
             Log($"interest {interest}, vault {GildebloonBrain.Stolen}, stolen from the cash {stolen}");
             Assert(GildebloonBrain.Stolen >= stolen + interest - 1, "The Vault holds what it stole and its Interest");
-            AssertEquals(GildebloonBrain.Armour(manager.CurrentBoss!), 0f, "Interest gives no shield");
+            AssertEquals(Armour(manager.CurrentBoss!), 0f, "Interest gives no shield");
 
             // At normal speed Interest is a second apart, longer than the light
             bridge.SetFastForward(false);
-            var amount = GildebloonHud.Panel!.transform.Find("Amount").GetComponent<TMP_Text>();
+            var amount = VaultText;
             var shown = GildebloonHud.InterestShown;
             yield return WaitForEachFrame(() => GildebloonHud.InterestShown > shown, "The Vault showing the Interest", 10);
             yield return WaitForEachFrame(() => amount.color.g > amount.color.r, "The amount green", 0.4f);
@@ -96,11 +89,7 @@ public class GildebloonChimpsPayoutTest : GildebloonTest
 
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Elite = Elite, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.mode = BossOptions.ChimpsMode;
-        dcm.startRules.cash = 20000;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(elite: Elite, chimps: true, cash: 20000);
 
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -173,7 +162,7 @@ public class GildebloonEliteTheftTest : GildebloonTest
             cash = bridge.GetCash(-1);
             boss.SetHealth((int) (boss.bloonModel.maxHealth * (Gildebloon.EliteSkulls[0] - 0.01f)));
             yield return WaitForEachFrame(() => repossession != null, "A Repossession", 5);
-            var shield = GildebloonBrain.Armour(boss);
+            var shield = Armour(boss);
             var most = Math.Ceiling(boss.bloonModel.maxHealth * GildebloonBrain.EliteSkullShield);
             var expected = Math.Min(Math.Round(repossession!.Cash * GildebloonBrain.ShieldPerCashFor(true, 1)), most);
             Log($"skull: ${repossession.Cash} of ${cash}, shield {shield} (at most {most}), {GildebloonBrain.ShieldSecondsLeft:0.0} s");
@@ -210,7 +199,7 @@ public class GildebloonBrokePlayerTest : GildebloonTest
         var repossessions = GildebloonHud.Repossessions;
         boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
         yield return WaitFor(() => GildebloonHud.Repossessions > repossessions, "The Repossession all the same", 5);
-        AssertEquals((GildebloonBrain.Armour(boss), GildebloonBrain.TotalStolen), (0f, 0.0), "Shield and theft at a skull with no cash");
+        AssertEquals((Armour(boss), GildebloonBrain.TotalStolen), (0f, 0.0), "Shield and theft at a skull with no cash");
         yield return Leak();
         AssertEquals(GildebloonBrain.TotalStolen, 0.0, "Taken by a Tax Collector from no cash");
         AssertEquals(HookErrors(BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>(), "OnTick"), 0, "Failures in its tick");

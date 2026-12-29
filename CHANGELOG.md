@@ -14,13 +14,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The Vault is under the left end of the boss's health bar, and stays there while a tower is selected.
+- The version is 0.2.0.
+- Custom Boss Challenge shows the Vault, the shield's bar and a seized tower's time left (#68). The Vault is under the boss's
+  health bar and stays there while a tower is selected. What went into it last shows beside the amount.
+- Tiers 6 to 10 go from a gold glow to a platinum one (#69). Their stars and tier number go from dark brown to dark blue.
 - Amounts taken at about the same time no longer lie on top of each other at your cash: the newest is at the top and the
   others move down. The Vault shows them as one sum.
+- Needs Custom Boss Challenge 2.19.0 or newer, which now does the shield, the dash, the slower speed and the cash (#67).
+- The shield is gone after Retry Last Round and in a continued game, as frozen towers are. The Vault is still kept.
+- Gildebloon takes no Toll in the moment it lies beaten, before the Payout.
 - The README says how to install the mod, and no longer that it isn't released.
 - Gildebloon takes less time a frame late in a game, with many projectiles out (#44).
 - Skittish no longer sends Gildebloon out of the exit: near it the dash is shorter or doesn't come (#46).
 - The mod is marked as made for BTD6 58.2, the version it is tested in (#48).
+- For developers: the in-game tests use only Custom Boss Challenge's boss API and its test helpers, and there is a contract
+  test for the normal and the Elite boss (#70).
+- For developers: Gildebloon's models are made with Custom Boss Challenge's `BossModels` (#69).
 - For developers: the in-game tests are in a file for each area instead of one, and there are new ones for Skittish's rest
   between dashes, a shield that is broken or brought back, a Repossession's reach, Elite's thefts, a player with no cash
   and the saved state. A unit test checks that every language has every text.
@@ -39,11 +48,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Tiers 6 to 10 always have their glow. Now and then Gildebloon stayed plain, and smaller than it should be, for the whole fight.
 - Skittish no longer sends Gildebloon out of the exit on Enchanted Glade and Spa Pits, and works on the whole of Workshop,
   where it never dashed before. Checked on every map.
 - The shield from a skull is at most 10 % of Gildebloon's health (Elite 15 %) whatever the challenge sets the bosses' health
   to. Before, a boss with twice the health had a shield of up to 20 %, and one with five times the health 50 %. It also
-  holds for a match continued with the shield up, and with any amount of cash.
+  holds with any amount of cash.
 - On 16:10 screens the Vault no longer covers the settings button and the end of the health bar, and what went into it no
   longer goes under the shop.
 - In Arabic the Repossession banner is the right way up. Before, its lines came in reverse order with `<size=60%>` among

@@ -30,7 +30,9 @@ public class ResourceTests
         var project = File.ReadAllText(Path.Combine(Root, "Gildebloon.csproj"));
         var built = Regex.Matches(project, "Include=\"([^\"]+)\" LogicalName=\"([^\"]+)\"")
             .ToDictionary(match => match.Groups[2].Value, match => match.Groups[1].Value.Replace('\\', Path.DirectorySeparatorChar));
-        var asked = Regex.Matches(Code(), "\"(Gildebloon\\.gildebloon[\\w.-]*)\"").Select(match => match.Groups[1].Value).Distinct().ToArray();
+        var asked = Regex.Matches(Code(), "\"(Gildebloon\\.gildebloon[\\w.-]*)\"").Select(match => match.Groups[1].Value)
+            // CBC's EmbeddedText is given the file's name alone
+            .Concat(Regex.Matches(Code(), "EmbeddedText\\(\"([^\"]+)\"\\)").Select(match => "Gildebloon." + match.Groups[1].Value)).Distinct().ToArray();
 
         Assert.Equal(built.Keys.Order(), asked.Order());
         Assert.All(built.Values, file => Assert.True(File.Exists(Path.Combine(Root, file)), file + " is missing"));

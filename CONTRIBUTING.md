@@ -16,8 +16,12 @@ A build uses the `CustomBossChallenge.dll` in the game's `Mods` folder (`-p:CbcD
 mod there. Build Custom Boss Challenge (CBC) first: against an old one the errors are about things that don't exist.
 `-t:Compile` only compiles, and leaves `Mods` alone.
 
+When `MinCbcVersion` names a CBC that isn't released yet, build CBC's `master` in Debug and start the game with the environment
+variable `CBC_PRETEND_VERSION` set to that version. GitHub's build fails until the release is out.
+
 The mod's own code uses nothing of CBC but its boss API (CBC's `docs/boss-api.md`), in the version `MinCbcVersion` names.
-Check a Release build, which has no in-game tests, since those use more:
+The in-game tests use only that and `CustomBossChallenge.Api.Testing`, so the check passes for a Debug build too. The names of
+CBC's objects on the screen (`CustomBossPanel` and the like) are the one thing they know beside it. Check a Release build:
 
 ```
 dotnet build -c Release

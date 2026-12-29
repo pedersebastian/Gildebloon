@@ -4,7 +4,6 @@ using System.Linq;
 using BTD_Mod_Helper.Extensions;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -16,9 +15,7 @@ public class GildebloonAnimationTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var dcm = WeakBossDcm();
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 2, SpawnRounds = "40,41"}));
+        yield return StartMatch(rounds: [40, 41], health: 1);
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
         Assert(GildebloonBody.Ready, "The modelled body loaded");
@@ -73,11 +70,7 @@ public class GildebloonEndTest : GildebloonTest
 
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 2, SpawnRounds = "40,41"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 100_000;
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(rounds: [40, 41], cash: 100_000, health: 1);
         var manager = InGame.instance.bridge.Simulation.map.spawner.bossBloonManager;
 
         // A Tax Collector
@@ -169,9 +162,7 @@ public class GildebloonEndRestartTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var dcm = WeakBossDcm();
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+        yield return StartMatch(health: 1);
         var left = new System.Collections.Generic.List<string>();
         foreach (var leaked in new[] {false, true})
         {
@@ -215,10 +206,7 @@ public class GildebloonShieldLookTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 50_000;
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 3, SpawnRounds = "40,41,42"}));
+        yield return StartMatch(rounds: [40, 41, 42], cash: 50_000, health: 1);
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
 
@@ -230,7 +218,7 @@ public class GildebloonShieldLookTest : GildebloonTest
         yield return Screenshot("gildebloon-shell");
         var frames = 0;
         var least = 2f;
-        while (GildebloonBrain.Armour(boss) > 0)
+        while (Armour(boss) > 0)
         {
             least = Math.Min(least, GildebloonLook.ShellScale);
             frames++;
@@ -249,7 +237,7 @@ public class GildebloonShieldLookTest : GildebloonTest
         yield return Shielded(2);
         manager.CurrentBoss!.Destroy();
         yield return new WaitForSecondsRealtime(0.5f);
-        AssertEquals(GildebloonHud.ShieldShown, 0f, "The bar goes when the boss is taken away");
+        AssertEquals((ShieldOnScreen ?? 0), 0f, "The bar goes when the boss is taken away");
 
         // Leaked with it up, and a restart
         yield return Shielded(3);
@@ -257,12 +245,12 @@ public class GildebloonShieldLookTest : GildebloonTest
         yield return WaitForEachFrame(() => bridge.Simulation.GameOver, "The match being over", 5);
         yield return null;
         yield return null;
-        AssertEquals(GildebloonHud.ShieldShown, 0f, "The bar goes when it leaks");
+        AssertEquals((ShieldOnScreen ?? 0), 0f, "The bar goes when it leaks");
         InGame.instance.RunRestart();
         for (var start = Time.realtimeSinceStartup; Time.realtimeSinceStartup - start < 2;)
         {
             yield return null;
-            if (GildebloonHud.ShieldShown > 0) Fail("The bar shows after a restart");
+            if ((ShieldOnScreen ?? 0) > 0) Fail("The bar shows after a restart");
         }
         yield return ToMainMenu();
 
@@ -275,7 +263,7 @@ public class GildebloonShieldLookTest : GildebloonTest
             yield return WaitForEachFrame(() => GildebloonLook.CurrentAnimation != "Spawn", "Spawn to its end", 6);
             yield return new WaitForSecondsRealtime(0.5f);
             manager.CurrentBoss!.SetHealth((int) (manager.CurrentBoss.bloonModel.maxHealth * 0.79f));
-            yield return WaitForEachFrame(() => GildebloonHud.ShieldShown > 0, $"Tier {tier}'s shield bar", 5);
+            yield return WaitForEachFrame(() => (ShieldOnScreen ?? 0) > 0, $"Tier {tier}'s shield bar", 5);
         }
     }
 }

@@ -4,7 +4,6 @@ using System.Linq;
 using BTD_Mod_Helper.Extensions;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -17,11 +16,7 @@ public class GildebloonBrainTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 20000;
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 20000, health: 1);
 
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -39,10 +34,10 @@ public class GildebloonBrainTest : GildebloonTest
         Assert(bridge.GetCash(-1) <= before - stolen + 1, $"Cash went down by what it stole: {before} -> {bridge.GetCash(-1)}, stolen {stolen}");
         // A share of the cash, no cap: two thefts of 2 % of $20,000
         Assert(stolen >= 2 * 20000 * GildebloonBrain.TollShare * 0.9, $"It took a share of the cash: {stolen}");
-        AssertEquals(GildebloonBrain.Armour(boss), 0f, "A Toll gives no shield");
+        AssertEquals(Armour(boss), 0f, "A Toll gives no shield");
         AssertEquals(InGame.instance.bridge.Simulation.cashSpent.Value, 0.0, "Stealing isn't cash spent");
         yield return new WaitForSecondsRealtime(0.5f);
-        AssertNotNull(GildebloonHud.Panel, "The Vault is shown");
+        AssertNotNull(Vault, "The Vault is shown");
 
         // Repossession: a Banana Farm next to it is seized at its first skull
         var position = boss.Position;
@@ -63,11 +58,11 @@ public class GildebloonBrainTest : GildebloonTest
         Assert(GildebloonBrain.Stolen >= beforeSkull + cashBefore * GildebloonBrain.SkullShare - 1,
             "It seized a share of the cash at the skull, with no cap");
         // The skull's cash is its shield: times its tier's shield per dollar, at most SkullShield of its health
-        var perCash = GildebloonBrain.ShieldPerCashFor(false, TierMath.TierOf(boss.bloonModel.id));
+        var perCash = GildebloonBrain.ShieldPerCashFor(false, Gildebloon.TierOf(boss.bloonModel.id));
         var seized = GildebloonBrain.Stolen - beforeSkull;
         var shield = Math.Min(seized * perCash, Math.Ceiling(boss.bloonModel.maxHealth * GildebloonBrain.SkullShield));
-        Log($"shield {GildebloonBrain.Armour(boss)} for {seized} seized, {GildebloonBrain.ShieldSecondsLeft:0.0} s left");
-        Assert(Math.Abs(GildebloonBrain.Armour(boss) - shield) < 2 * perCash, $"Shield {GildebloonBrain.Armour(boss)}, expected {shield}");
+        Log($"shield {Armour(boss)} for {seized} seized, {GildebloonBrain.ShieldSecondsLeft:0.0} s left");
+        Assert(Math.Abs(Armour(boss) - shield) < 2 * perCash, $"Shield {Armour(boss)}, expected {shield}");
         Assert(GildebloonBrain.ShieldSecondsLeft > GildebloonBrain.ShieldSeconds, "The shield lasts its seconds after the skull's invulnerability");
         // While it is up it moves at half speed
         var from = boss.DistanceTraveled;
@@ -76,11 +71,11 @@ public class GildebloonBrainTest : GildebloonTest
         var speed = (boss.DistanceTraveled - from) / Math.Max(1, bridge.Simulation.time.elapsed - startedAt);
         Log($"shielded speed {speed:0.000} per frame, its own {boss.bloonModel.speedFrames:0.000}");
         Assert(speed < boss.bloonModel.speedFrames * 0.75f, $"It is slowed while shielded: {speed} per frame");
-        Assert(GildebloonHud.ShieldShown > 0.5f, $"The shield bar shows it: {GildebloonHud.ShieldShown}");
+        Assert((ShieldOnScreen ?? 0) > 0.5f, $"The shield bar shows it: {(ShieldOnScreen ?? 0)}");
         // Under the skulls, like the game's bar for Diamondback's tail (#27)
         var panelUi = AssertNotNull(UnityEngine.Object.FindObjectOfType<Il2CppAssets.Scripts.Unity.UI_New.InGame.Races.BossUI>(), "No boss panel")!;
         var hpBar = panelUi.hpBarImg.transform.parent.GetComponent<RectTransform>();
-        var shieldBar = AssertNotNull(GildebloonHud.ShieldBar, "The shield bar is up")!;
+        var shieldBar = AssertNotNull(ShieldBarOnScreen, "The shield bar is up")!.GetComponent<RectTransform>();
         var hpCorners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
         var barCorners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
         hpBar.GetWorldCorners(hpCorners);
@@ -97,7 +92,7 @@ public class GildebloonBrainTest : GildebloonTest
         // In the player's language, which need not be English, as the game shows it (#291)
         var repossessionTitle = GildebloonTexts.GildebloonRepossessionTitle.Shown();
         var oneFarm = GildebloonTexts.GildebloonFarmLocked.Shown(GildebloonBrain.SeizeSeconds);
-        Assert(banner.Shown().StartsWith(ScreenText.Plain(repossessionTitle), StringComparison.Ordinal) && banner.Shows(oneFarm),
+        Assert(banner.Shown().StartsWith(repossessionTitle, StringComparison.Ordinal) && banner.Shows(oneFarm),
             $"Banner: {banner.Shown()}");
         Assert(GildebloonHud.CashShown > 0, "What it took showed at the cash");
         Assert(GildebloonSeizeLook.RingsShown > 0, "The ring showed how far it reached");
@@ -119,15 +114,16 @@ public class GildebloonBrainTest : GildebloonTest
         var farmView = InGame.instance.bridge.GetAllTowers().ToList().First(tower => tower.tower.Pointer == farm.Pointer);
         menu.SelectTower(farmView);
         yield return new WaitForSecondsRealtime(1);
-        var line = AssertNotNull(GildebloonHud.SeizedLine, "The selected farm's time left shows")!;
+        var line = AssertNotNull(SeizedLine, "The selected farm's time left shows")!;
         Assert(Enumerable.Range(1, GildebloonBrain.SeizeSeconds).Any(seconds => line.ShowsExactly(GildebloonTexts.GildebloonSeizedFor.Shown(seconds))),
             $"Seized line: {line.Shown()}");
         yield return Screenshot("gildebloon-tower-menu");
-        Assert(GildebloonHud.Panel!.gameObject.activeSelf, "The Vault stays beside the tower menu");
-        var panel = AssertNotNull(GildebloonHud.Panel, "The Vault")!.transform;
+        Assert(Vault!.gameObject.activeSelf, "The Vault stays beside the tower menu");
+        var panel = AssertNotNull(Vault, "The Vault")!.transform;
         var bossUi = UnityEngine.Object.FindObjectOfType<Il2CppAssets.Scripts.Unity.UI_New.InGame.Races.BossUI>()!.transform;
         while (bossUi.parent != null && bossUi.parent != panel.parent) bossUi = bossUi.parent;
-        AssertEquals(panel.GetSiblingIndex(), bossUi.GetSiblingIndex() + 1, "The Vault comes right after the boss panel");
+        // the banner and CBC's line about the tower are put there too
+        Assert(panel.GetSiblingIndex() - bossUi.GetSiblingIndex() is > 0 and <= 3, $"The Vault comes right after the boss panel: {panel.GetSiblingIndex()}, {bossUi.GetSiblingIndex()}");
         menu.DeselectTower();
 
         // Payout: beaten, it pays back what it stole, with interest
@@ -177,17 +173,13 @@ public class GildebloonSkittishTest : GildebloonTest
         {
             foreach (var (before, dash) in new[] {(400f, Gildebloon.DashDistance), (60f, 30f), (20f, 0f)})
             {
-                var dcm = WeakBossDcm();
-                dcm.map = map;
-                dcm.bloonModifiers.healthMultipliers.boss = 1;
-                dcm.bloonModifiers.bossSpeedMultiplier = 0.1f;
-                yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"}));
+                yield return StartMatch(map: map, health: 1, speed: 0.1f);
                 var sim = InGame.instance.bridge.Simulation;
                 var manager = sim.map.spawner.bossBloonManager;
                 manager.SpawnBoss(1, false);
                 yield return WaitFor(() => GildebloonBrain.Active, "Gildebloon", 10);
                 var boss = manager.CurrentBoss!;
-                var exit = GildebloonBrain.ExitOf(boss);
+                var exit = ExitOf(boss);
                 boss.SetPath(boss.path, exit - before, true);
                 yield return new WaitForSecondsRealtime(0.5f);
                 Assert(!boss.IsDestroyed, $"It is on the map {before} before the exit");
@@ -203,7 +195,7 @@ public class GildebloonSkittishTest : GildebloonTest
 
                 if (dash == 0)
                 {
-                    // Where it leaks: the exit is where the brain thinks it is
+                    // Where it leaks: the exit is where ExitOf says
                     boss.SetPath(boss.path, exit - 4, true);
                     yield return new WaitForSecondsRealtime(0.2f);
                     Assert(!boss.IsDestroyed, $"{map}: 4 before the exit it is still on the map");
@@ -225,11 +217,7 @@ public class GildebloonShieldTimeTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 50_000;
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 50_000, health: 1);
 
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -238,15 +226,15 @@ public class GildebloonShieldTimeTest : GildebloonTest
         yield return WaitFor(() => manager.CurrentBoss != null, "Gildebloon arriving", 90);
         var boss = manager.CurrentBoss!;
         boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
-        yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) > 0, "The skull's shield", 10);
+        yield return WaitForEachFrame(() => Armour(boss) > 0, "The skull's shield", 10);
         var shieldAt = bridge.Simulation.time.elapsed;
         // On fast forward the test sees the shield a frame after it came, some simulation frames late, so it times what was left then
         var left = GildebloonBrain.ShieldSecondsLeft;
-        Log($"shield {GildebloonBrain.Armour(boss)}, {left:0.0} s");
+        Log($"shield {Armour(boss)}, {left:0.0} s");
         const float full = GildebloonBrain.ShieldSeconds + Gildebloon.SkullSeconds;
         Assert(left > full - 2 && left <= full + 0.05f, $"The skull and its shield last {full} s: {left:0.0} s left when seen");
 
-        yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) <= 0, "The shield running out", 30);
+        yield return WaitForEachFrame(() => Armour(boss) <= 0, "The shield running out", 30);
         var lasted = (bridge.Simulation.time.elapsed - shieldAt) / (float) BossTimer.FramesPerSecond;
         Log($"the shield lasted {lasted:0.0} s; last animation {GildebloonLook.LastAnimation}");
         Assert(Math.Abs(lasted - left) <= 0.5f, $"It lasted the {left:0.0} s it had left: {lasted:0.0}");
@@ -272,10 +260,7 @@ public class GildebloonHoldTimeTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.bloonModifiers.healthMultipliers.boss = 30;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(health: 30);
         yield return UntilBossArrives();
         var bridge = InGame.instance.bridge;
         var towers = bridge.Simulation.towerManager;
@@ -376,19 +361,19 @@ public class GildebloonShieldBrokenTest : GildebloonTest
         yield return WaitForEachFrame(() => GildebloonLook.LastAnimation == "Spawn", "Its arrival", 5);
         yield return WaitForEachFrame(() => GildebloonLook.CurrentAnimation != "Spawn", "The end of its arrival", 10);
         boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
-        yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) > 0, "The skull's shield", 10);
-        var shield = GildebloonBrain.Armour(boss);
+        yield return WaitForEachFrame(() => Armour(boss) > 0, "The skull's shield", 10);
+        var shield = Armour(boss);
         yield return new WaitForSecondsRealtime(0.3f);
-        AssertEquals(GildebloonBrain.Armour(boss), shield, "The shield before it is hit");
+        AssertEquals(Armour(boss), shield, "The shield before it is hit");
 
         Hurt(boss, shield / 2);
         yield return new WaitForSecondsRealtime(0.2f);
-        Log($"half its shield: {GildebloonBrain.Armour(boss)} of {shield}, bar {GildebloonBrain.ShieldLeft:0.00}");
+        Log($"half its shield: {Armour(boss)} of {shield}, bar {GildebloonBrain.ShieldLeft:0.00}");
         Assert(Math.Abs(GildebloonBrain.ShieldLeft - 0.5f) < 0.05f, $"The bar shows half a shield: {GildebloonBrain.ShieldLeft:0.00}");
 
         Hurt(boss, shield);
         yield return WaitForEachFrame(() => GildebloonLook.LastAnimation == "VaultBreak", "VaultBreak, after the Repossession", 6);
-        AssertEquals(GildebloonBrain.Armour(boss), 0f, "The shield once it is broken");
+        AssertEquals(Armour(boss), 0f, "The shield once it is broken");
         AssertEquals((GildebloonBrain.ShieldLeft, GildebloonBrain.ShieldSecondsLeft), (0f, 0f), "What the bar shows");
 
         yield return new WaitForSecondsRealtime(0.3f);
@@ -526,10 +511,10 @@ public class GildebloonShieldHealthTest : GildebloonTest
             var skulls = elite ? Gildebloon.EliteSkulls : Gildebloon.Skulls;
             var full = (float) boss.bloonModel.maxHealth;
             boss.SetHealth((int) (full * (skulls[0] - 0.01f)));
-            yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) > 0, "The shield of the first skull", 10);
+            yield return WaitForEachFrame(() => Armour(boss) > 0, "The shield of the first skull", 10);
             var most = elite ? GildebloonBrain.EliteSkullShield : GildebloonBrain.SkullShield;
-            Log($"health x{health}: {full}, shield {GildebloonBrain.Armour(boss)}");
-            Assert(Math.Abs(GildebloonBrain.Armour(boss) / full - most) < 0.002, $"Health x{health}: a rich player's shield is {most:P0} of it: {GildebloonBrain.Armour(boss)} of {full}");
+            Log($"health x{health}: {full}, shield {Armour(boss)}");
+            Assert(Math.Abs(Armour(boss) / full - most) < 0.002, $"Health x{health}: a rich player's shield is {most:P0} of it: {Armour(boss)} of {full}");
 
             // The second skull with the first one's shield still up
             InGame.instance.bridge.SetCash(4000, -1);
@@ -541,12 +526,12 @@ public class GildebloonShieldHealthTest : GildebloonTest
                 GildebloonBrain.Resume(state);
                 yield return WaitForEachFrame(() => GildebloonBrain.Active, "Gildebloon taken over", 5);
             }
-            var (before, stolen) = (GildebloonBrain.Armour(boss), GildebloonBrain.TotalStolen);
+            var (before, stolen) = (Armour(boss), GildebloonBrain.TotalStolen);
             yield return new WaitForSecondsRealtime(3.5f);
             boss.SetHealth((int) (full * (skulls[1] - 0.01f)));
             var banners = GildebloonHud.Repossessions;
             yield return WaitForEachFrame(() => GildebloonHud.Repossessions > banners, "The second skull", 10);
-            var added = (GildebloonBrain.Armour(boss) - before) / full;
+            var added = (Armour(boss) - before) / full;
             Log($"health x{health}: {GildebloonBrain.TotalStolen - stolen} taken since, {added:0.0000} of its health more shield");
             Assert(added > 0 && added < most, $"Health x{health}: a little cash gives a little more shield: {added:0.0000}");
             poor.Add(added / (elite ? GildebloonBrain.EliteSkullShare * GildebloonBrain.EliteShieldPerCash[0] / Gildebloon.EliteHealth[0]
@@ -557,8 +542,8 @@ public class GildebloonShieldHealthTest : GildebloonTest
         yield return SpawnGildebloon(999_999_999, true, 30);
         var rich = CurrentBoss;
         rich.SetHealth((int) (rich.bloonModel.maxHealth * (Gildebloon.EliteSkulls[0] - 0.01f)));
-        yield return WaitForEachFrame(() => GildebloonHud.Repossessions > 0 && GildebloonBrain.Armour(rich) > 0, "The shield of the richest player", 10);
-        Assert(Math.Abs(GildebloonBrain.Armour(rich) / rich.bloonModel.maxHealth - GildebloonBrain.EliteSkullShield) < 0.002, $"The richest player's shield: {GildebloonBrain.Armour(rich)} of {rich.bloonModel.maxHealth}");
+        yield return WaitForEachFrame(() => GildebloonHud.Repossessions > 0 && Armour(rich) > 0, "The shield of the richest player", 10);
+        Assert(Math.Abs(Armour(rich) / rich.bloonModel.maxHealth - GildebloonBrain.EliteSkullShield) < 0.002, $"The richest player's shield: {Armour(rich)} of {rich.bloonModel.maxHealth}");
         yield return ToMainMenu();
 
         // the Tolls since then took a little of the 4000

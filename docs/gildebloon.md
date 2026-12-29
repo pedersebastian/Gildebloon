@@ -12,7 +12,7 @@ Issue numbers from its time as a part of CBC (#25, #235, #291, #363 to #388) are
 | `Boss/GildebloonBoss.cs` | what CBC asks a boss mod for: names, numbers, rounds and the hooks that lead to the rest |
 | `Boss/Gildebloon.cs` | the models of its tiers and Tax Collectors, and what it changes on the towers |
 | `Boss/GildebloonBrain.cs` | what it does in a match: Toll, Vault, shield, dash, Repossession, Interest, Payout |
-| `Visuals/GildebloonHud.cs` | the Vault, the shield bar, the banner and the amounts at the player's cash |
+| `Visuals/GildebloonHud.cs` | what CBC's panel and shield bar show (the Vault), the banner and the amounts at the player's cash |
 | `Visuals/GildebloonLook.cs`, `GildebloonBody*.cs` | its body, its animations and what towers put on it |
 | `Visuals/GildebloonSeizeLook.cs`, `GildebloonPadlock.cs` | the ring, the coins and the padlocks of a Repossession |
 | `Visuals/GildebloonMapLook.cs`, `GildebloonMapOoze.cs`, `GildebloonPileMesh.cs` | the pile of money and the glow round the map |
@@ -20,35 +20,33 @@ Issue numbers from its time as a part of CBC (#25, #235, #291, #363 to #388) are
 
 ## Its models
 
-`Gildebloon1` to `5` and `GildebloonElite1` to `5` are made from Bloonarius's models with Bloonarius's spew, spawns and bleed
-taken out. The four Tax Collectors are gold copies of a MOAB, BFB, ZOMG and fortified ZOMG. CBC makes tiers 6 to 10 from
+`Gildebloon1` to `5` and `GildebloonElite1` to `5` are made from Bloonarius's models with CBC's `BossModels`, which takes
+Bloonarius's spew, spawns and bleed out and gives it a ZOMG's sounds. The four Tax Collectors are gold copies of a MOAB, BFB, ZOMG and fortified ZOMG. CBC makes tiers 6 to 10 from
 tier 5. They are added to the game's model at the main menu and to each custom match's model, with Gildebloon in the match or
 not. The towers change only in the model of a match that has Gildebloon in it (#11).
 
-The skull is the game's own trigger: 3 s in which it can't be hurt, with Blastapopoulos's actions for it, and the Tax
-Collectors. It has `preventFallthrough` like the game's bosses, so no single hit takes it past a skull.
+The skull is the game's own trigger (`BossModels.SetSkulls`): 3 s in which it can't be hurt, and the Tax Collectors, whose
+action Gildebloon adds to it. As with the game's bosses, no single hit takes it past a skull.
 
 Some things the game has for this do nothing on a boss, so they are the mod's own: `DamageTakenTriggerModel` and
 `DashForwardsActionModel` (for Skittish) and `IncreaseDamageFromTypeModel` (for Tarnish).
 
 ## What it does in a match
 
-The brain runs once each simulation frame (CBC's `OnTick`) and times everything in those frames, so fast forward plays out the
-same.
+What it does and when is said to CBC once a match (`GildebloonBrain.Plan`), and the brain runs once each simulation frame too
+(CBC's `OnTick`). All times are counted in those frames, so fast forward plays out the same.
 
 - **What it takes** is a share of the cash, with no cap, so sitting on cash costs: a Toll every 6 s takes 2 % (Elite 4 %), a
-  skull 10 % (Elite 15 %). Taking cash with the simulation's `RemoveCash` doesn't count as spent for Least Cash. In single
-  player the only cash manager has index -1.
+  skull 10 % (Elite 15 %). What CBC's `TakeCash` takes doesn't count as spent for Least Cash.
 - **The Payout** is what it took and a fifth more. In CHIMPS it is only what it took, and Elite earns no Interest there: that
   would be cash from nothing (#3).
-- **The shield** is an armour layer, `GildeVault`, and comes only at a skull, from the cash seized there: at most 10 % of its
-  health (Elite 15 %), for 8 s (Elite 10 s) after the skull's invulnerability. While it is up Gildebloon moves at half speed;
-  the brain cuts back what it moved each frame, since bosses ignore slows. So it always gets on between skulls, and the shield
+- **The shield** is CBC's (`AddShield`), and comes only at a skull, from the cash seized there: at most 10 % of its
+  health (Elite 15 %), for 8 s (Elite 10 s) after the skull's invulnerability. While it is up Gildebloon moves at half speed
+  (`SetSpeed`). So it always gets on between skulls, and the shield
   is a short race you can see. `ShieldPerCash` gives more shield for a dollar at higher tiers, where its health has grown more
-  than the player's cash.
-- **Skittish** moves it 60 ahead with `Bloon.SetPath` after it loses 10 % of its health within a second, but stops 30 before
-  the exit (#46). A boss leaks its radius past the path's `leakDist` or at the path's end,
-  whichever comes first (`ExitOf`).
+  than the player's cash. A shield with a time isn't saved with the round, so it is gone after a retry and in a continued game.
+  One from a game saved before CBC 2.19.0 is an armour layer of Gildebloon's own, `GildeVault`, which is taken away.
+- **Skittish** moves it 60 ahead (`Dash`) after it loses 10 % of its health within a second, but stops 30 before the exit (#46).
 - **The towers it seizes** are held with CBC's `Freeze` and `LockSelling`. Those can't be ended early, and the towers must go
   free when Gildebloon is beaten, so the brain keeps its own list and asks for two frames at a time (`Hold`). CBC leaves them
   out of the round's save, so a tower isn't frozen for good after Retry Last Round.
@@ -63,24 +61,22 @@ same.
 - **Guarding its gold:** the upgrades that can make cash get the same with x0.5. They are found by what their models have
   (`Gildebloon.CashBehaviours`), so a new one counts by itself. So do the towers in a Monkey Town's reach: the town gets a
   `DamageModifierSupportModel`, unique, so two towns don't halve it twice.
-- The game skips a projectile's modifiers while its `hasDamageModifiers` is false, and CBC 2.18.0's
-  `AddDamageModifierForTag` leaves it as it was, so `Gildebloon.ChangeMatch` sets it (#61).
 
 ## On the screen
 
-`Visuals/GildebloonHud.cs` shows, on the match's own canvas:
+CBC shows the first three, from what `Visuals/GildebloonHud.cs` tells it (`SetUp` once a match, `FillPanel` each simulation
+frame). The other two are Gildebloon's own, on the match's canvas.
 
-- **The Vault**, a panel under the left end of the boss's health bar with what it holds. It follows the boss panel, which the
-  game puts at different heights on narrow and wide screens, and has its own row under the shield bar: there it is clear of
-  the shop and the settings button on every screen format, and of the tower menu. A bar in it fills until the next Toll and is red in the last
-  1.5 s, so there is time to spend the cash first. What goes in or out shows beside it, amounts that come within 0.3 s as
-  one, and the amount lights up green when Elite's Interest comes.
+- **The Vault**, CBC's panel for a boss (`context.Panel`): what it holds, and beside that for 2.5 s what went in last, amounts
+  that come within 0.3 s as one. Its gauge fills until the next Toll and is red in the last 1.5 s, so there is time to spend
+  the cash first. The amount lights up green when Elite's Interest comes. CBC puts the panel where there is room.
+- **The shield bar** under the skulls (`context.ShieldBar`), in gold. It empties as the shield is hit and blinks in its last
+  two seconds (#27).
+- **A seized tower's time left**, under the Vault, when the tower is selected (`Panel.TowerText`). CBC shapes its texts for
+  Arabic itself, so it is given them as written (`GildebloonTexts.Told`), not as Gildebloon's own go on the screen (`Shown`).
 - **What it takes at the player's own cash:** "-$700" under the cash, and coins that fly from there to Gildebloon, or back at
   the Payout. The newest amount is at the top and pushes the others down a line; at most four show.
-- **The shield bar** under the skulls, a copy of the game's bar for Diamondback's tail with gold in it. It empties as the
-  shield is hit and blinks in its last two seconds (#27). It goes below the game's own bars there.
 - **The Repossession banner**, on the half of the screen Gildebloon isn't on, with a line for each thing it took.
-- **A seized tower's time left**, under the Vault, when the tower is selected.
 
 `GildebloonScreenTest` checks in five screen formats that these are on the screen and clear of each other and of the game's
 own buttons.

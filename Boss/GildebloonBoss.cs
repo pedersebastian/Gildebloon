@@ -19,8 +19,8 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override int ApiVersion => CbcApi.Version;
 
-    /// <summary>The first CBC release with the boss API, as in thunderstore.toml</summary>
-    public override string MinCbcVersion => "2.18.0";
+    /// <summary>The first CBC release with the shield, the dash and the rest that the brain uses, as in thunderstore.toml</summary>
+    public override string MinCbcVersion => "2.19.0";
 
     public override IReadOnlyList<int> TierHealth => Gildebloon.Health;
 
@@ -47,46 +47,24 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override void HideMapLook() => GildebloonMapLook.Hide();
 
-    /// <summary>The Vault, the look of the body and its helpers, the pile of money and the padlocks, each guarded on its own</summary>
+    /// <summary>The banner and the coins, the look of the body and its helpers, the pile of money and the padlocks, each guarded on its own</summary>
     public override bool OnUpdate(BossFrameContext context)
     {
-        Guard("Vault", GildebloonHud.Update);
+        Guard("banner", GildebloonHud.Update);
         Guard("look", () => GildebloonLook.Update(context.InMatch));
         Guard("pile of money", GildebloonMapLook.Update);
         Guard("Repossession", () => GildebloonSeizeLook.Update(context.InMatch));
         return GildebloonHud.Busy || GildebloonLook.Busy || GildebloonSeizeLook.Busy || GildebloonMapLook.Busy;
     }
 
-    private static readonly HashSet<string> Failed = new();
-
-    // One part's failure doesn't stop the others, and is logged once (#112)
-    private static void Guard(string part, System.Action update)
-    {
-        try
-        {
-            update();
-        }
-        catch (System.Exception e)
-        {
-            if (Failed.Add(part)) ModHelper.Warning<ModMain>($"Gildebloon's {part} update failed: {e}");
-        }
-    }
-
     /// <summary>A bundle, mesh or texture loaded during a match crashes the game: the main menu is when it works</summary>
     public override void OnMainMenu() => GildebloonLook.Load();
 
-    /// <summary>The file with its own rounds, Gold Rush, built into this mod</summary>
-    public const string RoundsResource = "Gildebloon.gildebloon.json";
+    /// <summary>Its own rounds, Gold Rush, built into this mod</summary>
+    public override string? RoundSetJson => EmbeddedText("gildebloon.json");
 
-    public override string? RoundSetJson => ReadRounds();
-
-    private static string? ReadRounds()
-    {
-        using var stream = typeof(GildebloonBoss).Assembly.GetManifestResourceStream(RoundsResource);
-        if (stream == null) return null;
-        using var reader = new System.IO.StreamReader(stream);
-        return reader.ReadToEnd();
-    }
+    /// <summary>Tiers 6 to 10 go from gold to platinum. Dark, as CBC adds the glow to the body's own gold: bright ones burn out to white</summary>
+    public override IReadOnlyList<string> ExtraTierColours => ["#8F4A00", "#6E4A06", "#4F4426", "#33425A", "#17386B"];
 
     // It takes cash, freezes towers and locks farms: as hard as Lych, whose abilities take buffs away. Each skull is a
     // Repossession, a bigger share of the cash each time.
@@ -110,6 +88,8 @@ public sealed class GildebloonBoss : ModCustomBoss
     {
         GildebloonBrain.Reset();
         GildebloonBrain.Resume(context.ResumedState);
+        GildebloonBrain.Plan(context.Abilities);
+        GildebloonHud.SetUp(context);
         GildebloonLook.ClearAll();
     }
 
@@ -117,9 +97,11 @@ public sealed class GildebloonBoss : ModCustomBoss
 
     public override void OnMatchEnd(BossMatchContext context) => GildebloonBrain.Reset();
 
-    public override void OnTick(BossTickContext context) => GildebloonBrain.Tick(context);
-
-    public override void OnSkull(BossSkullContext context) => GildebloonBrain.SkullReached();
+    public override void OnTick(BossTickContext context)
+    {
+        GildebloonBrain.Tick(context);
+        Guard("Vault", () => GildebloonHud.FillPanel(context.Panel));
+    }
 
     // The Tax Collectors: no boss skin, and a leak takes cash instead of lives
     public override IReadOnlyCollection<string> OwnedBloonIds => Gildebloon.CollectorKinds.Select(kind => kind.Id).ToArray();

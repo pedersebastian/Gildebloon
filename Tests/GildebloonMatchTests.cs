@@ -2,9 +2,10 @@ using System;
 using System.Collections;
 using System.Linq;
 using BTD_Mod_Helper.Extensions;
+using Il2CppAssets.Scripts.Data.Boss;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
-using static CustomBossChallenge.Tests.TestUtils;
 
 namespace GildebloonMod;
 
@@ -16,11 +17,8 @@ public class GildebloonGameTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 2, SpawnRounds = "40,42"};
-        AssertEquals(Menus.BossEditorSection.PlayProblem(BaseDcm(), options), null, "The setup can be played");
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(WeakBossDcm(), options));
-        Assert(ExtraTiers.HasAllTiers(InGame.instance.GetGameModel(), options), "The match has Gildebloon's tiers");
-        yield return PlayToVictory(options);
+        yield return StartMatch(rounds: [40, 42]);
+        yield return PlayTiers(new(Gildebloon.Boss), new(Gildebloon.Boss));
         yield return ToMainMenu();
     }
 }
@@ -33,22 +31,21 @@ public class GildebloonMixedTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Tiers = 3, SpawnRounds = "40,42,44", TierBosses = "Lych,GildebloonElite,Bloonarius"};
-        Assert(options.UsesModBoss, "The setup has Gildebloon");
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(WeakBossDcm(), options));
+        // Room between the rounds: a tier that is still alive when the next one is due ends the match
+        BossTestTier[] tiers = [new(BossType.Lych), new(Gildebloon.Boss, true), new(BossType.Bloonarius)];
+        yield return StartMatch(rounds: [40, 42, 47], tierBosses: tiers);
         // Gildebloon is one tier of three: the match's towers get its changes all the same (#11)
         var match = InGame.instance.GetGameModel();
         Assert(Gildebloon.HasTarnish(match.GetTowerFromId("Alchemist")), "A match with Gildebloon as one tier has Tarnish");
         Assert(Gildebloon.HasCashGuard(match.GetTowerFromId("MonkeyVillage-003")), "A match with Gildebloon as one tier has the guard");
-        yield return PlayToVictory(options);
+        yield return PlayTiers(tiers);
         yield return ToMainMenu();
     }
 }
 
 /// <summary>
 /// Gildebloon's own rounds, Gold Rush (#25): with Boss Event Rounds a Gildebloon match plays all 140 of them, as the
-/// mod brings them, and freeplay after; without, the default rounds; in CHIMPS the CHIMPS events' rounds, unless the
-/// setup picks the boss's own. In Advanced Mode a Gildebloon tier gets its own boss round.
+/// mod brings them, and freeplay after; without, the default rounds; in CHIMPS the CHIMPS events' rounds. In Advanced Mode a Gildebloon tier gets its own boss round.
 /// </summary>
 [FullSuiteOnly("compares Gold Rush's rounds with the game's in five games")]
 public class GildebloonRoundsTest : GildebloonTest
@@ -56,13 +53,12 @@ public class GildebloonRoundsTest : GildebloonTest
     protected override IEnumerator RunOn()
     {
         var defaults = Il2CppAssets.Scripts.Data.GameData.Instance.RoundSetByName("DefaultRoundSet").rounds;
-        var gold = ChimpsRoundSet.Parse(BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>().RoundSetJson!);
-        string Mine(ChimpsRoundSet.Round round) => string.Join(" ", round.Groups.Select(g => $"{g.Count}x{g.Bloon}@{g.Start * 60f:0}"));
+        var gold = (JArray) JObject.Parse(BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>().RoundSetJson!)["rounds"]!;
+        string Mine(JToken round) => string.Join(" ", round["bloonGroups"]!.Select(g => $"{g["count"]}x{g["bloon"]}@{(float) g["start"]! * 60f:0}"));
         string Game(Il2CppAssets.Scripts.Models.Rounds.RoundModel round) => string.Join(" ", round.groups.Select(g => $"{g.count}x{g.bloon}@{g.start:0}"));
         Il2CppAssets.Scripts.Models.Rounds.RoundModel[] Match() => InGame.instance.GetGameModel().roundSet.rounds.ToArray();
 
-        var on = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40", BossEventRounds = true};
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(BaseDcm(), on));
+        yield return Play(true);
         var rounds = Match();
         AssertEquals(rounds.Length, defaults.Length, "As many rounds as the default, freeplay after them");
         foreach (var number in new[] {11, 39, 63, 79, 119, 139})
@@ -72,26 +68,23 @@ public class GildebloonRoundsTest : GildebloonTest
         Log($"round 39: {Game(rounds[38])}");
         yield return ToMainMenu();
 
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(BaseDcm(), on with {BossEventRounds = false}));
+        yield return Play(false);
         AssertEquals(Game(Match()[38]), Game(defaults[38]), "Without Boss Event Rounds the default round 39");
         yield return ToMainMenu();
 
-        var chimps = BaseDcm();
-        chimps.mode = BossOptions.ChimpsMode;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(chimps, on));
-        AssertEquals(Game(Match()[38]), Mine(ChimpsRoundSet.Rounds(BossOptions.ChimpsBossRoundSet)[38]), "CHIMPS plays the CHIMPS events' rounds");
-        yield return ToMainMenu();
-        chimps = BaseDcm();
-        chimps.mode = BossOptions.ChimpsMode;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(chimps, on with {ChimpsRounds = ChimpsRounds.Own}));
-        AssertEquals(Game(Match()[38]), Mine(gold[38]), "CHIMPS with the boss's own rounds plays Gold Rush");
+        // Which rounds those are is CBC's; the setup can pick the boss's own, which a test's setup has no word for
+        yield return Play(true, chimps: true);
+        Assert(Game(Match()[38]) != Mine(gold[38]) && Game(Match()[38]) != Game(defaults[38]), $"CHIMPS plays the CHIMPS events' rounds: {Game(Match()[38])}");
         yield return ToMainMenu();
 
         // Advanced Mode: Lych's rounds, and Gildebloon's own boss round for its tier
-        var mixed = new BossOptions {Tiers = 2, SpawnRounds = "40,60", TierBosses = "Lych,Gildebloon", BossEventRounds = true};
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(BaseDcm(), mixed));
+        yield return StartBossGame(new BossTestSetup(Gildebloon.Boss)
+            {Tiers = 2, SpawnRounds = [40, 60], TierBosses = [new(BossType.Lych), new(Gildebloon.Boss)], BossEventRounds = true});
         AssertEquals(Game(Match()[59]), Mine(gold[59]), "Gildebloon's tier has its own boss round");
         yield return ToMainMenu();
+
+        IEnumerator Play(bool eventRounds, bool chimps = false) => StartBossGame(new BossTestSetup(Gildebloon.Boss)
+            {Tiers = 1, SpawnRounds = [40], BossEventRounds = eventRounds, Chimps = chimps});
     }
 }
 
@@ -104,11 +97,7 @@ public class GildebloonNoStallTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 1_000_000;
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 1_000_000, health: 1);
 
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -122,8 +111,8 @@ public class GildebloonNoStallTest : GildebloonTest
         // Three Tolls of 2 % of a million go by, and still every hit takes health
         var start = boss.health;
         yield return WaitFor(() => GildebloonBrain.TotalStolen >= 3 * 1_000_000 * GildebloonBrain.TollShare * 0.85, "Three Tolls", 60);
-        Log($"health {start} -> {boss.health}, shield {GildebloonBrain.Armour(boss)}, stolen {GildebloonBrain.TotalStolen}");
-        AssertEquals(GildebloonBrain.Armour(boss), 0f, "Tolls give no shield, however rich the player");
+        Log($"health {start} -> {boss.health}, shield {Armour(boss)}, stolen {GildebloonBrain.TotalStolen}");
+        AssertEquals(Armour(boss), 0f, "Tolls give no shield, however rich the player");
         Assert(boss.health < start, $"A Dart Monkey hurts it while the player is rich: {start} -> {boss.health}");
         yield return ToMainMenu();
     }
@@ -137,10 +126,7 @@ public class GildebloonVaultRetryTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.cash = 20000;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(cash: 20000);
 
         var bridge = InGame.instance.bridge;
         var manager = bridge.Simulation.map.spawner.bossBloonManager;
@@ -189,12 +175,7 @@ public class GildebloonDefeatTest : GildebloonTest
 {
     protected override IEnumerator RunOn()
     {
-        var options = new BossOptions {Boss = Gildebloon.Boss, Elite = true, Tiers = 1, SpawnRounds = "40"};
-        var dcm = WeakBossDcm();
-        dcm.startRules.lives = dcm.startRules.maxLives = 1;
-        dcm.bloonModifiers.bossSpeedMultiplier = 10;
-        dcm.bloonModifiers.healthMultipliers.boss = 1;
-        yield return LoadIntoGame(BossGameLauncher.BuildInGameData(dcm, options));
+        yield return StartMatch(elite: true, lives: 1, speed: 10, health: 1);
         Il2CppAssets.Scripts.Unity.UI_New.GameOver.BossDefeatScreen? found = null;
         yield return LoseAndOpenDefeatScreen(screen => found = screen);
         var texts = string.Join(" | ", found!.GetComponentsInChildren<Il2CppTMPro.TMP_Text>(true)
@@ -249,8 +230,8 @@ public class GildebloonSavedStateTest : GildebloonTest
 }
 
 /// <summary>
-/// A round continued while the shield was up (#4): the boss comes back with its shield, which the brain takes over with the
-/// saved Vault, and it runs out as a new one does. The brain is made to forget the match and read its state, as a continued game does.
+/// The brain is made to forget the match and read its state while the shield is up (#4), as a continued game does: it has the
+/// saved Vault again, and CBC keeps the shield and the seconds it had left.
 /// </summary>
 [FullSuiteOnly("waits out a shield that was brought back")]
 public class GildebloonShieldResumedTest : GildebloonTest
@@ -261,22 +242,68 @@ public class GildebloonShieldResumedTest : GildebloonTest
         var bridge = InGame.instance.bridge;
         var boss = CurrentBoss;
         boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
-        yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) > 0, "The skull's shield", 10);
+        yield return WaitForEachFrame(() => Armour(boss) > 0, "The skull's shield", 10);
         yield return new WaitForSecondsRealtime(0.5f);
-        var (shield, vault, total, state) = (GildebloonBrain.Armour(boss), GildebloonBrain.Stolen, GildebloonBrain.TotalStolen, GildebloonBrain.Save());
+        var (shield, vault, total, state) = (Armour(boss), GildebloonBrain.Stolen, GildebloonBrain.TotalStolen, GildebloonBrain.Save());
+        var left = GildebloonBrain.ShieldSecondsLeft;
 
         GildebloonBrain.Reset();
         GildebloonBrain.Resume(state);
         yield return WaitForEachFrame(() => GildebloonBrain.Active, "Gildebloon taken over", 5);
-        Log($"shield {GildebloonBrain.Armour(boss)}, {GildebloonBrain.ShieldSecondsLeft:0.0} s, vault {GildebloonBrain.Stolen}");
-        AssertEquals((GildebloonBrain.Armour(boss), GildebloonBrain.Stolen, GildebloonBrain.TotalStolen), (shield, vault, total), "Shield, Vault and all it stole");
-        Assert(GildebloonBrain.ShieldLeft > 0.99f && GildebloonBrain.ShieldSecondsLeft > GildebloonBrain.ShieldSeconds - 1, "The bar shows the shield");
+        Log($"shield {Armour(boss)}, {GildebloonBrain.ShieldSecondsLeft:0.0} s, vault {GildebloonBrain.Stolen}");
+        AssertEquals((Armour(boss), GildebloonBrain.Stolen, GildebloonBrain.TotalStolen), (shield, vault, total), "Shield, Vault and all it stole");
+        Assert(GildebloonBrain.ShieldLeft > 0.99f && GildebloonBrain.ShieldSecondsLeft <= left && GildebloonBrain.ShieldSecondsLeft > left - 1, $"The bar shows the shield, with the {left:0.0} s it had");
+        left = GildebloonBrain.ShieldSecondsLeft;
 
         var start = bridge.Simulation.time.elapsed;
         bridge.SetFastForward(true);
-        yield return WaitForEachFrame(() => GildebloonBrain.Armour(boss) <= 0, "The shield running out", 20);
+        yield return WaitForEachFrame(() => Armour(boss) <= 0, "The shield running out", 20);
         var lasted = (bridge.Simulation.time.elapsed - start) / (float) BossTimer.FramesPerSecond;
-        Assert(Math.Abs(lasted - GildebloonBrain.ShieldSeconds) < 1, $"It lasted {GildebloonBrain.ShieldSeconds} s: {lasted:0.0}");
+        Assert(Math.Abs(lasted - left) < 1, $"It lasted the {left:0.0} s it had left: {lasted:0.0}");
         yield return ToMainMenu();
     }
+}
+
+/// <summary>
+/// A game saved before CBC 2.19.0 comes back with a shield in Gildebloon's own armour layer, which nothing would take away: it is
+/// gone as soon as Gildebloon is seen, other armour stays, and the next skull gives a shield as always (#67)
+/// </summary>
+public class GildebloonOldShieldTest : GildebloonTest
+{
+    protected override IEnumerator RunOn()
+    {
+        yield return SpawnGildebloon(50_000);
+        var boss = CurrentBoss;
+        foreach (var id in new[] {"GildeVault", "SomeoneElses"})
+        {
+            boss.AddArmourLayer(new Il2CppAssets.Scripts.Simulation.Bloons.BloonArmour {id = id, amount = 700, original = 700});
+        }
+        GildebloonBrain.Reset();
+        GildebloonBrain.Resume("1|1|300|500");
+        yield return WaitForEachFrame(() => GildebloonBrain.Active, "Gildebloon taken over", 5);
+        var layers = new System.Collections.Generic.List<string>();
+        foreach (var layer in boss.armour) layers.Add(layer.id);
+        AssertEquals(string.Join(",", layers), "SomeoneElses", "The armour of a game saved before the update");
+        Assert(GildebloonBrain.Stolen >= 300, "The Vault that was saved with it");
+
+        boss.armour.Clear();
+        boss.SetHealth((int) (boss.bloonModel.maxHealth * 0.79f));
+        yield return WaitForEachFrame(() => GildebloonBrain.ShieldLeft > 0, "The skull's shield", 10);
+        Assert(GildebloonBrain.ShieldSecondsLeft < 20, $"It has a time: {GildebloonBrain.ShieldSecondsLeft:0.0} s");
+        yield return ToMainMenu();
+    }
+}
+
+/// <summary>CBC's ready-made test of a boss: its models, each skull, a retry, a continued game and a victory (#70)</summary>
+[FullSuiteOnly("plays through a tier, a retry, a continued game and a victory")]
+public class GildebloonContractTest : BossContractTest
+{
+    protected override ModCustomBoss Boss => BTD_Mod_Helper.Api.ModContent.GetInstance<GildebloonBoss>();
+}
+
+/// <summary>The same for the Elite boss</summary>
+[FullSuiteOnly("plays through a tier, a retry, a continued game and a victory")]
+public class GildebloonEliteContractTest : GildebloonContractTest
+{
+    protected override bool Elite => true;
 }
