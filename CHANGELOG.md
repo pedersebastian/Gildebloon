@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 
 - The Vault has a bar that fills until the next Toll and turns red just before it, so you can see when to spend.
@@ -122,5 +124,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The notes and code comments no longer mention an Experimental switch and setting the mod doesn't have (#1), and name
   all four Tax Collectors, not two (#2).
 
-[unreleased]: https://github.com/pedersebastian/Gildebloon/compare/0.1.0...HEAD
+[unreleased]: https://github.com/pedersebastian/Gildebloon/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/pedersebastian/Gildebloon/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/pedersebastian/Gildebloon/compare/23f8660faace556ac0203d63cbbe804b7a3b46cd...0.1.0
