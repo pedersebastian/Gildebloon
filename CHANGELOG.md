@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The version is 0.2.0.
 - Custom Boss Challenge shows the Vault, the shield's bar and a seized tower's time left (#68). The Vault is under the boss's
   health bar and stays there while a tower is selected. What went into it last shows beside the amount.
 - Tiers 6 to 10 go from a gold glow to a platinum one (#69). Their stars and tier number go from dark brown to dark blue.
