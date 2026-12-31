@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Mod Helper's mod browser offers to download Custom Boss Challenge together with Gildebloon, when you don't have it.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
