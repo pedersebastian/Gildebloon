@@ -11,4 +11,7 @@ public static class ModHelperData
 
     public const string RepoOwner = "pedersebastian";
     public const string RepoName = "Gildebloon";
+
+    // Mod Helper's mod browser offers it together with this mod. Older versions of it need the line without a comment
+    public const string Dependencies = "pedersebastian/CustomBossChallenge";
 }
